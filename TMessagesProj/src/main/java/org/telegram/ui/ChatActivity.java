@@ -462,6 +462,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int nkheaderbtn_to_the_message = 2034;
     private final static int nkheaderbtn_hide_title = 2029;
     private final static int nkheaderbtn_reload_messages = 2035;
+    private final static int comind_deleted_messages = 2100;
 
     // shared with actionbar
     public final static int nkbtn_translate = 2008;
@@ -4877,6 +4878,7 @@ public class ChatActivity extends BaseFragment implements
                 toTheMessage = headerItem.lazilyAddSubItem(nkheaderbtn_to_the_message, R.drawable.msg_go_up, LocaleController.getString(R.string.ToTheMessage));
                 hideTitleItem = headerItem.lazilyAddSubItem(nkheaderbtn_hide_title, R.drawable.hide_title, LocaleController.getString(R.string.HideTitle));
                 reloadMessagesItem = headerItem.lazilyAddSubItem(nkheaderbtn_reload_messages, com.google.android.gms.cast.framework.R.drawable.quantum_ic_refresh_white_24, LocaleController.getString(R.string.ClearCache));
+                headerItem.lazilyAddSubItem(comind_deleted_messages, R.drawable.msg_recent, "Удалённые сообщения");
                 if (ChatObject.isMegagroup(currentChat) || currentChat != null && !ChatObject.isChannel(currentChat)) {
                     headerItem.lazilyAddSubItem(nkheaderbtn_zibi, R.drawable.msg_delete, LocaleController.getString("DeleteAllFromSelf", R.string.DeleteAllFromSelf));
                 }
@@ -47049,6 +47051,8 @@ public class ChatActivity extends BaseFragment implements
             scrollToMessageId(1, 0, false, 0, true, 0);
         } else if (id == nkheaderbtn_to_the_message) {
             setScrollToMessage();
+        } else if (id == comind_deleted_messages) {
+            presentFragment(new com.comind.history.DeletedMessagesActivity(dialog_id));
         } else if (id == nkheaderbtn_reload_messages) {
             getMessagesStorage().deleteDialog(dialog_id, 2);
             presentFragment(ChatActivity.of(dialog_id), true);

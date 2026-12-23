@@ -8208,6 +8208,52 @@ public class MessagesStorage extends BaseController {
         return ref.get();
     }
 
+    // CoMind: copies of cached messages taken right before they are deleted or overwritten.
+    // dialogId == 0 means "any non-channel dialog" (ids of private chats and groups are unique per account).
+    public void comindSnapshot(long dialogId, ArrayList<Integer> mids, boolean deleted, ArrayList<TLRPC.Message> newVersions) {
+        if (mids == null || mids.isEmpty()) {
+            return;
+        }
+        if (deleted ? !com.comind.history.HistoryRecorder.wantsDeleted() : !com.comind.history.HistoryRecorder.wantsEdited()) {
+            return;
+        }
+        final ArrayList<Integer> ids = new ArrayList<>(mids);
+        storageQueue.postRunnable(() -> {
+            ArrayList<com.comind.history.HistoryRecorder.Snapshot> result = new ArrayList<>();
+            SQLiteCursor cursor = null;
+            try {
+                String where = dialogId == 0
+                        ? String.format(Locale.US, "mid IN(%s) AND is_channel = 0", TextUtils.join(",", ids))
+                        : String.format(Locale.US, "uid = %d AND mid IN(%s)", dialogId, TextUtils.join(",", ids));
+                cursor = database.queryFinalized("SELECT uid, data FROM messages_v2 WHERE " + where);
+                while (cursor.next()) {
+                    long uid = cursor.longValue(0);
+                    byte[] bytes = cursor.byteArrayValue(1);
+                    NativeByteBuffer data = cursor.byteBufferValue(1);
+                    if (bytes == null || data == null) {
+                        continue;
+                    }
+                    TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                    data.reuse();
+                    if (message != null) {
+                        result.add(new com.comind.history.HistoryRecorder.Snapshot(uid, bytes, message));
+                    }
+                }
+            } catch (Exception e) {
+                checkSQLException(e);
+            } finally {
+                if (cursor != null) {
+                    cursor.dispose();
+                }
+            }
+            if (deleted) {
+                com.comind.history.HistoryRecorder.onDeleted(currentAccount, result);
+            } else {
+                com.comind.history.HistoryRecorder.onEdited(currentAccount, result, newVersions);
+            }
+        });
+    }
+
     private TLRPC.Message getMessageInternal(long dialogId, long msgId) {
         SQLiteCursor cursor = null;
         TLRPC.Message result = null;

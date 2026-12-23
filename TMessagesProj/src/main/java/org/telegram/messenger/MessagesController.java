@@ -20541,9 +20541,13 @@ public class MessagesController extends BaseController implements NotificationCe
             for (int b = 0, size = editingMessages.size(); b < size; b++) {
                 TLRPC.TL_messages_messages messagesRes = new TLRPC.TL_messages_messages();
                 ArrayList<MessageObject> messageObjects = editingMessages.valueAt(b);
+                ArrayList<Integer> comindEditedIds = new ArrayList<>();
                 for (int a = 0, size2 = messageObjects.size(); a < size2; a++) {
                     messagesRes.messages.add(messageObjects.get(a).messageOwner);
+                    comindEditedIds.add(messageObjects.get(a).getId());
                 }
+                // CoMind: keep the previous version before the cache is overwritten
+                getMessagesStorage().comindSnapshot(editingMessages.keyAt(b), comindEditedIds, false, new ArrayList<>(messagesRes.messages));
                 getMessagesStorage().putMessages(messagesRes, editingMessages.keyAt(b), -2, 0, false, 0, 0);
             }
             LongSparseArray<ArrayList<MessageObject>> editingMessagesFinal = editingMessages;
@@ -21945,6 +21949,8 @@ public class MessagesController extends BaseController implements NotificationCe
             for (int a = 0, size = deletedMessages.size(); a < size; a++) {
                 long key = deletedMessages.keyAt(a);
                 ArrayList<Integer> arrayList = deletedMessages.valueAt(a);
+                // CoMind: save deleted messages before they are removed from the cache
+                getMessagesStorage().comindSnapshot(key, arrayList, true, null);
                 getMessagesStorage().getStorageQueue().postRunnable(() -> {
                     ArrayList<Long> dialogIds = getMessagesStorage().markMessagesAsDeleted(key, arrayList, false, true, 0, 0);
                     getMessagesStorage().updateDialogsWithDeletedMessages(key, -key, arrayList, dialogIds);
