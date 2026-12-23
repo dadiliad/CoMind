@@ -1,0 +1,99 @@
+name: Smoke test on emulator
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      CCACHE_COMPILERCHECK: "%compiler% -dumpmachine; %compiler% -dumpversion"
+      CCACHE_NOHASHDIR: "true"
+      CCACHE_HARDLINK: "true"
+      NATIVE_TARGET: x86_64
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+          df -h /
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: temurin
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - uses: hendrikmuhs/ccache-action@v1
+        with:
+          key: native-x86_64
+          max-size: 5G
+
+      - name: Install NDK
+        run: |
+          echo "y" | sdkmanager --install "ndk;27.2.12479018" "cmake;3.22.1" --sdk_root=${ANDROID_SDK_ROOT} > /dev/null
+          echo "sdk.dir=${ANDROID_HOME}" > local.properties
+          echo "ndk.dir=${ANDROID_HOME}/ndk/27.2.12479018" >> local.properties
+
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > TMessagesProj/release.keystore
+          sed -i "s/2000000000000/$(date +%s%N | cut -c1-13)/g" gradle.properties
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build x86_64 APK
+        env:
+          RAW_LOCAL_PROPERTIES: ${{ secrets.LOCAL_PROPERTIES }}
+        run: |
+          set -o pipefail
+          if printf '%s' "$RAW_LOCAL_PROPERTIES" | grep -q 'TELEGRAM_APP_ID'; then
+            LOCAL_PROPERTIES=$(printf '%s\n' "$RAW_LOCAL_PROPERTIES" | base64 -w0)
+          else
+            LOCAL_PROPERTIES="$RAW_LOCAL_PROPERTIES"
+          fi
+          export LOCAL_PROPERTIES
+          if ! ./gradlew TMessagesProj:assembleRelease --build-cache --no-configuration-cache > build.log 2>&1; then
+            grep -E "error:|What went wrong" -A8 build.log | head -150; exit 1
+          fi
+          grep "BUILD SUCCESSFUL" build.log
+          find TMessagesProj/build/outputs/apk -name '*.apk'
+
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash .github/scripts/smoke.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-${{ github.sha }}
+          path: smoke-out
+          retention-days: 14
