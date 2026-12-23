@@ -3,7 +3,8 @@
 #include "read_cert.h"
 #include "SHA1.h"
 
-static const char *SIGN = "3A0F57FE06485D0B90D0ACD990E3A30328E3988D";
+// CoMind: SHA-1 of the CoMind release certificate (was Nagram's 3A0F57FE...)
+static const char *SIGN = "BF806B15D3C0415EEC1265F430AEEFDA42AFDD23";
 
 extern "C" {
 int verifySign(JNIEnv *env) {
