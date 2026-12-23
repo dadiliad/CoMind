@@ -349,6 +349,9 @@ public class ApplicationLoader extends Application {
             return;
         }
 
+        // CoMind: save the reason of the previous ANR/crash to Downloads/CoMind
+        com.comind.ExitReportDumper.dumpAsync(applicationContext != null ? applicationContext : this);
+
         // AndroidUtilities must be initialized before FileLog
         final String helloWorld = AndroidUtilities.getHelloWorld();
 
