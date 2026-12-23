@@ -64,9 +64,17 @@ jobs:
 
       - name: Build
         env:
-          LOCAL_PROPERTIES: ${{ secrets.LOCAL_PROPERTIES }}
+          RAW_LOCAL_PROPERTIES: ${{ secrets.LOCAL_PROPERTIES }}
         run: |
           set -o pipefail
+          # The secret may be stored either as plain properties text or as base64 of it.
+          if printf '%s' "$RAW_LOCAL_PROPERTIES" | grep -q 'TELEGRAM_APP_ID'; then
+            LOCAL_PROPERTIES=$(printf '%s\n' "$RAW_LOCAL_PROPERTIES" | base64 -w0)
+          else
+            LOCAL_PROPERTIES="$RAW_LOCAL_PROPERTIES"
+          fi
+          export LOCAL_PROPERTIES
+          printf '%s' "$LOCAL_PROPERTIES" | base64 -d | grep -q '^TELEGRAM_APP_ID=[0-9]' || echo "::warning::TELEGRAM_APP_ID not found in LOCAL_PROPERTIES"
           ./gradlew TMessagesProj:assembleRelease --build-cache --no-configuration-cache 2>&1 | tee build.log
           find TMessagesProj/build/outputs/apk -name '*.apk'
 
