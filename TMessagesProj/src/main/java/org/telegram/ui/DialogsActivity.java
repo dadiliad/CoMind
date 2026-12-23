@@ -3255,6 +3255,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             downloadsItem.setContentDescription(getString(R.string.DownloadsTabs));
             downloadsItem.setVisibility(View.GONE);
 
+            // CoMind: the Assistant chat
+            ActionBarMenuItem comindAssistantItem = menu.addItem(9701, R.drawable.msg_bot);
+            comindAssistantItem.setContentDescription("Ассистент");
+            comindAssistantItem.setOnClickListener(v -> presentFragment(new com.comind.agent.AssistantActivity()));
+
             updateProxyButton(false, false);
         }
 

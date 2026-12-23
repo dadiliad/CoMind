@@ -8208,6 +8208,41 @@ public class MessagesStorage extends BaseController {
         return ref.get();
     }
 
+    // CoMind: the newest cached messages of a dialog, oldest first (blocking; not for the UI thread).
+    public ArrayList<TLRPC.Message> comindRecentMessages(long dialogId, int limit) {
+        ArrayList<TLRPC.Message> result = new ArrayList<>();
+        CountDownLatch latch = new CountDownLatch(1);
+        storageQueue.postRunnable(() -> {
+            SQLiteCursor cursor = null;
+            try {
+                cursor = database.queryFinalized(String.format(Locale.US,
+                        "SELECT data FROM messages_v2 WHERE uid = %d AND mid > 0 ORDER BY mid DESC LIMIT %d", dialogId, limit));
+                while (cursor.next()) {
+                    NativeByteBuffer data = cursor.byteBufferValue(0);
+                    if (data != null) {
+                        TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                        data.reuse();
+                        if (message != null) {
+                            result.add(0, message);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                checkSQLException(e);
+            } finally {
+                if (cursor != null) {
+                    cursor.dispose();
+                }
+                latch.countDown();
+            }
+        });
+        try {
+            latch.await();
+        } catch (InterruptedException ignore) {
+        }
+        return result;
+    }
+
     // CoMind: copies of cached messages taken right before they are deleted or overwritten.
     // dialogId == 0 means "any non-channel dialog" (ids of private chats and groups are unique per account).
     public void comindSnapshot(long dialogId, ArrayList<Integer> mids, boolean deleted, ArrayList<TLRPC.Message> newVersions) {

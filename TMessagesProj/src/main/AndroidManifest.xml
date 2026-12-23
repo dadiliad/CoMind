@@ -724,6 +724,10 @@
         </receiver>
 
         <receiver
+            android:name="com.comind.agent.TaskScheduler$Receiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".CopyCodeReceiver"
             android:exported="false">
             <intent-filter>

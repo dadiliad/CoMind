@@ -370,3 +370,30 @@ target_link_libraries(${NATIVE_LIB}
 
 include(AndroidNdkModules)
 android_ndk_import_module_cpufeatures()
+
+# CoMind: on-device LLM (llama.cpp) in its own shared library.
+# llama.cpp gets clean flags: the messenger's flags above (-std=c11, -flto=full) are not meant for it.
+set(COMIND_SAVED_C_FLAGS "${CMAKE_C_FLAGS}")
+set(COMIND_SAVED_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+set(CMAKE_C_FLAGS "-DANDROID -O3 -DNDEBUG -ffunction-sections -fdata-sections")
+set(CMAKE_CXX_FLAGS "-DANDROID -O3 -DNDEBUG -ffunction-sections -fdata-sections")
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_COMMON OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_APP OFF CACHE BOOL "" FORCE)
+set(LLAMA_OPENSSL OFF CACHE BOOL "" FORCE)
+set(LLAMA_ALL_WARNINGS OFF CACHE BOOL "" FORCE)
+set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+set(GGML_CPU_KLEIDIAI OFF CACHE BOOL "" FORCE)
+set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
+add_subdirectory(${CMAKE_HOME_DIRECTORY}/llama.cpp ${CMAKE_BINARY_DIR}/llama-build EXCLUDE_FROM_ALL)
+set(CMAKE_C_FLAGS "${COMIND_SAVED_C_FLAGS}")
+set(CMAKE_CXX_FLAGS "${COMIND_SAVED_CXX_FLAGS}")
+
+add_library(comindllm SHARED comind_llm/comind_llm.cpp)
+target_compile_options(comindllm PRIVATE -O3 -fexceptions -frtti)
+target_link_libraries(comindllm llama log android)

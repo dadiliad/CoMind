@@ -1637,6 +1637,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @SuppressLint("Range")
     private boolean handleIntent(Intent intent, boolean isNew, boolean restore, boolean fromPassword, Browser.Progress progress, boolean rebuildFragments, boolean openedTelegram) {
+        // CoMind: start the AI auto-responder / task scheduler, open the Assistant chat from its notification
+        AndroidUtilities.runOnUIThread(com.comind.agent.AutoResponder::init, 2000);
+        if (intent != null && intent.getBooleanExtra("comind_open_assistant", false)) {
+            intent.removeExtra("comind_open_assistant");
+            AndroidUtilities.runOnUIThread(() -> presentFragment(new com.comind.agent.AssistantActivity()), 600);
+        }
         if (GiftInfoBottomSheet.handleIntent(intent, progress)) {
             return true;
         }

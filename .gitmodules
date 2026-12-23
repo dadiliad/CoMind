@@ -68,3 +68,7 @@
 [submodule "TMessagesProj/jni/tinylid"]
 	path = TMessagesProj/jni/tinylid
 	url = https://github.com/dkaraush/tinylid.git
+[submodule "TMessagesProj/jni/llama.cpp"]
+	path = TMessagesProj/jni/llama.cpp
+	url = https://github.com/ggml-org/llama.cpp
+	shallow = true

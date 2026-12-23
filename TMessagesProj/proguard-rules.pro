@@ -137,3 +137,8 @@
 -keep class * implements com.google.gson.TypeAdapterFactory
 -keep class * implements com.google.gson.JsonSerializer
 -keep class * implements com.google.gson.JsonDeserializer
+
+# CoMind: JNI callbacks from libcomindllm
+-keep class com.comind.ai.LlamaBridge { *; }
+-keep interface com.comind.ai.LlamaBridge$TokenCallback { *; }
+-keepclassmembers class * implements com.comind.ai.LlamaBridge$TokenCallback { boolean onToken(byte[]); }

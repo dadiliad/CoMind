@@ -213,7 +213,7 @@ android {
                         return true
                     }
                 }
-                targets 'tmessages.49', 'twidget'
+                targets 'tmessages.49', 'twidget', 'comindllm'
             }
         }
     }

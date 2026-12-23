@@ -24528,7 +24528,8 @@ public class MessagesController extends BaseController implements NotificationCe
         if (v == null) return false;
         switch (v) {
             case "premium":
-                return getUserConfig().isPremium();
+                // CoMind: dictation and voice transcription run on the device (tinyasr), so they need no Premium
+                return true;
             case "enabled":
                 return true;
             default:
