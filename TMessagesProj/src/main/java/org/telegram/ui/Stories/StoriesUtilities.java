@@ -168,7 +168,7 @@ public class StoriesUtilities {
             unreadState = state = params.forceState;
         }
 
-        if (NaConfig.INSTANCE.getDisableStories().Bool()) {
+        if (NaConfig.INSTANCE.getDisableStories().Bool() || (!params.isStoryCell && !com.comind.CoMindConfig.storiesAvatarRings())) {
             unreadState = state = STATE_EMPTY;
         }
 

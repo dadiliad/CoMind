@@ -34,4 +34,31 @@ public final class CoMindConfig {
     public static void setSaveEditedMessages(boolean value) {
         prefs().edit().putBoolean("save_edited", value).apply();
     }
+
+    /** Stories strip above the chat list. */
+    public static boolean storiesInChatList() {
+        return prefs().getBoolean("stories_chat_list", true);
+    }
+
+    public static void setStoriesInChatList(boolean value) {
+        prefs().edit().putBoolean("stories_chat_list", value).apply();
+    }
+
+    /** Story rings around avatars in the chat list, chats and member lists. */
+    public static boolean storiesAvatarRings() {
+        return prefs().getBoolean("stories_rings", true);
+    }
+
+    public static void setStoriesAvatarRings(boolean value) {
+        prefs().edit().putBoolean("stories_rings", value).apply();
+    }
+
+    /** Stories on the profile screen (ring on the big avatar and the stories row). */
+    public static boolean storiesInProfile() {
+        return prefs().getBoolean("stories_profile", true);
+    }
+
+    public static void setStoriesInProfile(boolean value) {
+        prefs().edit().putBoolean("stories_profile", value).apply();
+    }
 }

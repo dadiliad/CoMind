@@ -5949,6 +5949,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             protected void onTap(StoryViewer.PlaceProvider provider) {
                 long did = getDialogId();
+                if (!com.comind.CoMindConfig.storiesInProfile()) {
+                    expandAvatar();
+                    return;
+                }
                 StoriesController storiesController = getMessagesController().getStoriesController();
                 if (storiesController.hasStories(did) || storiesController.hasUploadingStories(did) || storiesController.isLastUploadingFailed(did)) {
                     getOrCreateStoryViewer().open(context, did, provider);
@@ -5965,6 +5969,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             protected void onLongPress() {
                 openAvatar(false);
             }
+
+            @Override
+            protected void dispatchDraw(android.graphics.Canvas canvas) {
+                if (com.comind.CoMindConfig.storiesInProfile()) {
+                    super.dispatchDraw(canvas);
+                }
+            }
         };
         updateStoriesViewBounds(false);
         if (userInfo != null) {
@@ -5976,6 +5987,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             avatarImage.setHasStories(needInsetForStories());
         }
         avatarContainer2.addView(storyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+
         giftsView = new ProfileGiftsView(context, currentAccount, getDialogId(), avatarContainer, avatarImage, resourcesProvider);
         avatarContainer2.addView(giftsView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         updateProfileData(true);
@@ -11229,7 +11241,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private boolean needInsetForStories() {
-        return getMessagesController().getStoriesController().hasStories(getDialogId()) && !isTopic;
+        return com.comind.CoMindConfig.storiesInProfile() && getMessagesController().getStoriesController().hasStories(getDialogId()) && !isTopic;
     }
 
     public void setUserInfo(

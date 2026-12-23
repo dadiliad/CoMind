@@ -12855,6 +12855,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             newVisibility = false;
         } else if (isArchive()) {
             newVisibility = !getStoriesController().getHiddenList().isEmpty();
+        } else if (!com.comind.CoMindConfig.storiesInChatList()) {
+            newVisibility = false;
+            onlySelfStories = false;
         } else {
             newVisibility = !onlySelfStories && getStoriesController().hasStories();
             onlySelfStories = getStoriesController().hasOnlySelfStories();
