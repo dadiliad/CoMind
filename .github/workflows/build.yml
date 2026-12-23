@@ -1,0 +1,76 @@
+name: Build CoMind APK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      CCACHE_COMPILERCHECK: "%compiler% -dumpmachine; %compiler% -dumpversion"
+      CCACHE_NOHASHDIR: "true"
+      CCACHE_HARDLINK: "true"
+      NATIVE_TARGET: arm64-v8a
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+          df -h /
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - uses: hendrikmuhs/ccache-action@v1
+        with:
+          key: native-arm64
+          max-size: 5G
+
+      - name: Install NDK
+        run: |
+          echo "y" | sdkmanager --install "ndk;27.2.12479018" "cmake;3.22.1" --sdk_root=${ANDROID_SDK_ROOT} > /dev/null
+          echo "sdk.dir=${ANDROID_HOME}" > local.properties
+          echo "ndk.dir=${ANDROID_HOME}/ndk/27.2.12479018" >> local.properties
+
+      - name: Signing key and API keys
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          LOCAL_PROPERTIES: ${{ secrets.LOCAL_PROPERTIES }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$LOCAL_PROPERTIES" ]; then
+            echo "::error::Secrets KEYSTORE_BASE64 and LOCAL_PROPERTIES must be set"; exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > TMessagesProj/release.keystore
+          sed -i "s/2000000000000/$(date +%s%N | cut -c1-13)/g" gradle.properties
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build
+        env:
+          LOCAL_PROPERTIES: ${{ secrets.LOCAL_PROPERTIES }}
+        run: |
+          ./gradlew TMessagesProj:assembleRelease --build-cache --no-configuration-cache
+          find TMessagesProj/build/outputs/apk -name '*.apk'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CoMind-arm64-v8a
+          path: TMessagesProj/build/outputs/apk/**/*.apk
+          retention-days: 30
