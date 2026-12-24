@@ -1,0 +1,135 @@
+package com.comind.agent;
+
+import android.util.Log;
+
+import com.comind.ai.LlmEngine;
+
+import org.json.JSONObject;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.UserConfig;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+
+/**
+ * End-to-end check of the on-device LLM and the agent loop, used by the CI emulator test.
+ * Runs only when a request file was placed (via adb) into the app's own external files dir,
+ * which other apps cannot write to; the intent extra alone does nothing.
+ * Results go to logcat with the tag "CoMindSelfTest".
+ */
+public final class SelfTest {
+
+    private static final String TAG = "CoMindSelfTest";
+    private static volatile boolean running;
+
+    private SelfTest() {
+    }
+
+    public static void maybeRun() {
+        File ext = ApplicationLoader.applicationContext.getExternalFilesDir(null);
+        if (ext == null) {
+            return;
+        }
+        File req = new File(ext, "comind_selftest.json");
+        if (!req.exists() || running) {
+            return;
+        }
+        running = true;
+        new Thread(() -> {
+            try {
+                run(ext, req);
+            } catch (Throwable t) {
+                Log.e(TAG, "FAIL exception", t);
+            } finally {
+                //noinspection ResultOfMethodCallIgnored
+                req.delete();
+                running = false;
+            }
+        }, "comindSelfTest").start();
+    }
+
+    private static void run(File ext, File req) throws Exception {
+        JSONObject cfg = new JSONObject(readAll(req));
+        String modelId = cfg.optString("model", "qwen2.5-0.5b-q4");
+        LlmEngine.ModelInfo model = null;
+        for (LlmEngine.ModelInfo m : LlmEngine.MODELS) {
+            if (m.id.equals(modelId)) {
+                model = m;
+            }
+        }
+        if (model == null) {
+            Log.e(TAG, "FAIL unknown model " + modelId);
+            return;
+        }
+        File src = new File(ext, modelId + ".gguf");
+        if (src.exists() && !model.isDownloaded()) {
+            Log.i(TAG, "copying model " + src.length() + " bytes");
+            copy(src, model.file());
+        }
+        //noinspection ResultOfMethodCallIgnored
+        src.delete();
+        LlmEngine.setBackend(LlmEngine.BACKEND_LOCAL);
+        LlmEngine.setSelectedModelId(modelId);
+        String why = LlmEngine.unavailableReason();
+        if (why != null) {
+            Log.e(TAG, "FAIL model unavailable: " + why);
+            return;
+        }
+
+        long t0 = System.currentTimeMillis();
+        String plain = LlmEngine.chat(Arrays.asList(
+                new LlmEngine.Msg("system", "Отвечай одним словом."),
+                new LlmEngine.Msg("user", "Столица России?")), false, 16, 0f, null);
+        Log.i(TAG, "STEP plain (" + (System.currentTimeMillis() - t0) + " ms): " + plain);
+
+        t0 = System.currentTimeMillis();
+        String json = LlmEngine.chat(Arrays.asList(
+                new LlmEngine.Msg("system", "Ответь JSON-объектом с полем city."),
+                new LlmEngine.Msg("user", "Столица Франции?")), true, 48, 0f, null);
+        new JSONObject(json);
+        Log.i(TAG, "STEP json (" + (System.currentTimeMillis() - t0) + " ms): " + json);
+
+        String request = cfg.optString("request", "Создай задачу: каждый день в 9:00 присылать сводку непрочитанных чатов.");
+        t0 = System.currentTimeMillis();
+        Agent.Result r = Agent.run(UserConfig.selectedAccount, new ArrayList<>(), request, false,
+                status -> Log.i(TAG, "agent status: " + status));
+        Log.i(TAG, "STEP agent (" + (System.currentTimeMillis() - t0) + " ms): " + r.text
+                + (r.actions != null ? " actions=" + r.actions : ""));
+        Log.i(TAG, "tasks: " + AssistantStore.get().tasks(UserConfig.selectedAccount, false).size());
+        Log.i(TAG, "PASS");
+    }
+
+    private static String readAll(File f) throws Exception {
+        try (InputStream in = new FileInputStream(f)) {
+            byte[] b = new byte[(int) f.length()];
+            int off = 0;
+            while (off < b.length) {
+                int n = in.read(b, off, b.length - off);
+                if (n < 0) {
+                    break;
+                }
+                off += n;
+            }
+            return new String(b, 0, off, "UTF-8");
+        }
+    }
+
+    private static void copy(File from, File to) throws Exception {
+        File tmp = new File(to.getPath() + ".part");
+        try (InputStream in = new FileInputStream(from); OutputStream out = new FileOutputStream(tmp)) {
+            byte[] buf = new byte[1 << 16];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+            }
+        }
+        if (!tmp.renameTo(to)) {
+            throw new IllegalStateException("rename failed");
+        }
+    }
+}

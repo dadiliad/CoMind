@@ -81,6 +81,12 @@ jobs:
           grep "BUILD SUCCESSFUL" build.log
           find TMessagesProj/build/outputs/apk -name '*.apk'
 
+      - name: Download test LLM model
+        run: |
+          curl -fsSL --retry 4 -o qwen2.5-0.5b-q4.gguf \
+            https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf
+          ls -l qwen2.5-0.5b-q4.gguf
+
       - name: Run on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -88,6 +94,9 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
+          ram-size: 4096M
+          cores: 4
+          disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash .github/scripts/smoke.sh
 

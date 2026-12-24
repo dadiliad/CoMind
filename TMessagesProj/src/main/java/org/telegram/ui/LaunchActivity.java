@@ -1643,6 +1643,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             intent.removeExtra("comind_open_assistant");
             AndroidUtilities.runOnUIThread(() -> presentFragment(new com.comind.agent.AssistantActivity()), 600);
         }
+        if (intent != null && intent.getBooleanExtra("comind_selftest", false)) {
+            intent.removeExtra("comind_selftest");
+            com.comind.agent.SelfTest.maybeRun();
+        }
         if (GiftInfoBottomSheet.handleIntent(intent, progress)) {
             return true;
         }

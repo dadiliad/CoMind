@@ -37,6 +37,26 @@ if [ -f .github/scripts/smoke-steps.txt ]; then
   done < .github/scripts/smoke-steps.txt
 fi
 
+# CoMind assistant screen (opened without login) and the on-device LLM agent self-test.
+adb shell am start -n "$PKG/org.telegram.ui.LaunchActivity" --ez comind_open_assistant true > /dev/null 2>&1
+sleep 6
+adb exec-out screencap -p > "$OUT/assistant.png" 2>/dev/null
+if [ -f qwen2.5-0.5b-q4.gguf ]; then
+  EXT=/sdcard/Android/data/$PKG/files
+  adb shell mkdir -p "$EXT"
+  adb push qwen2.5-0.5b-q4.gguf "$EXT/" > /dev/null
+  echo '{"model":"qwen2.5-0.5b-q4","request":"Создай задачу: каждый день в 9:00 присылать мне сводку непрочитанных чатов."}' > selftest.json
+  adb push selftest.json "$EXT/comind_selftest.json" > /dev/null
+  adb shell am start -n "$PKG/org.telegram.ui.LaunchActivity" --ez comind_selftest true > /dev/null 2>&1
+  for i in $(seq 1 120); do
+    sleep 10
+    if grep -qE "CoMindSelfTest.*(PASS|FAIL)" "$OUT/logcat.txt"; then break; fi
+  done
+  grep -E "CoMindSelfTest|comindllm|llama" "$OUT/logcat.txt" > "$OUT/selftest.txt"
+  echo "=== selftest"; cat "$OUT/selftest.txt" | head -60
+  adb exec-out screencap -p > "$OUT/after-selftest.png" 2>/dev/null
+fi
+
 adb shell dumpsys activity exit-info "$PKG" > "$OUT/exit-info.txt" 2>&1
 adb shell pidof "$PKG" > "$OUT/pid.txt" 2>&1
 adb root > /dev/null 2>&1 && sleep 2
