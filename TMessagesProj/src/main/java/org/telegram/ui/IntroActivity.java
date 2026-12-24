@@ -158,8 +158,8 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     public View createView(Context context) {
         logoDrawable = context.getResources().getDrawable(R.drawable.nagram_logo).mutate();
         logoDrawable.setBounds(0, dp(8.666f), dp(115), dp(35));
+        // CoMind: plain app name instead of the Nagram logo image.
         SpannableStringBuilder ssb = new SpannableStringBuilder(LocaleController.getString(R.string.NekoX));
-        ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         titles[0] = ssb;
 
 
@@ -674,7 +674,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
 
         private Bitmap createLogoBitmap(int size) {
             // Full-bleed 108dp icon bitmap with the visible 72dp in the middle.
-            Drawable drawable = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.mipmap.ic_launcher_nagram_glass_blue_background);
+            Drawable drawable = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.mipmap.ic_launcher_nagram);
             Bitmap layer = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             int bleed = size / 4;
             drawable.setBounds(-bleed, -bleed, size + bleed, size + bleed);
@@ -809,7 +809,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             loadTexture(R.drawable.intro_powerful_star, 18);
             loadTexture(R.drawable.intro_private_door, 19);
             loadTexture(R.drawable.intro_private_screw, 20);
-            // Nagram: the sphere shows the glass Nagram icon, so the Telegram plane is left empty.
+            // CoMind: the sphere shows the CoMind icon, so the Telegram plane is left empty.
             loadTexture(v -> Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), 21);
             loadTexture(v -> createLogoBitmap(dp(ICON_HEIGHT_DP)), 22);
             loadTexture(telegramMaskProvider, 23);
