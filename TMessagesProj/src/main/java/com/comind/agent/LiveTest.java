@@ -154,6 +154,7 @@ final class LiveTest {
     }
 
     private static boolean login(int account) throws Exception {
+        ConnectionsManager cm = ConnectionsManager.getInstance(account);
         String phone = "999662" + String.format(java.util.Locale.US, "%04d", new Random().nextInt(10000));
         TLRPC.TL_codeSettings settings = new TLRPC.TL_codeSettings();
         TLRPC.TL_auth_sendCode send = new TLRPC.TL_auth_sendCode();
@@ -167,13 +168,23 @@ final class LiveTest {
             Log.e(TAG, "LIVE sendCode failed: " + sent);
             return false;
         }
-        String hash = ((TLRPC.auth_SentCode) sent).phone_code_hash;
-        TLRPC.TL_auth_signIn in = new TLRPC.TL_auth_signIn();
-        in.phone_number = phone;
-        in.phone_code_hash = hash;
-        in.phone_code = "22222";
-        in.flags |= 1;
-        TLObject auth = request(account, in, ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
+        TLRPC.auth_SentCode sc = (TLRPC.auth_SentCode) sent;
+        String hash = sc.phone_code_hash;
+        Log.i(TAG, "LIVE code sent: type=" + (sc.type == null ? null : sc.type.getClass().getSimpleName())
+                + " length=" + (sc.type == null ? 0 : sc.type.length) + " dc=" + cm.getCurrentDatacenterId());
+        TLObject auth = null;
+        for (String code : new String[]{"22222", "11111", "33333", "44444", "55555"}) {
+            TLRPC.TL_auth_signIn in = new TLRPC.TL_auth_signIn();
+            in.phone_number = phone;
+            in.phone_code_hash = hash;
+            in.phone_code = sc.type != null && sc.type.length > 0 && sc.type.length != 5 ? new String(new char[sc.type.length]).replace('\0', code.charAt(0)) : code;
+            in.flags |= 1;
+            auth = request(account, in, ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
+            if (!(auth instanceof TLRPC.TL_error) || !"PHONE_CODE_INVALID".equals(((TLRPC.TL_error) auth).text)) {
+                Log.i(TAG, "LIVE code accepted: " + in.phone_code);
+                break;
+            }
+        }
         if (auth instanceof TLRPC.TL_auth_authorizationSignUpRequired) {
             TLRPC.TL_auth_signUp signUp = new TLRPC.TL_auth_signUp();
             signUp.phone_number = phone;
