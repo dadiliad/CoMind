@@ -80,6 +80,13 @@ public class CoMindSettingsActivity extends BaseFragment {
                 () -> com.comind.agent.AgentPrefs.signAutoReplies(currentAccount), v -> com.comind.agent.AgentPrefs.setSignAutoReplies(currentAccount, v)));
         rows.add(new Row(TYPE_INFO, "Модель работает прямо на телефоне, переписка никуда не отправляется. В каком чате ИИ может отвечать, выбирается в меню чата → «ИИ в этом чате». Голосовые команды распознаются встроенной диктовкой Telegram.", null, null));
 
+        rows.add(new Row(TYPE_HEADER, "Журнал событий", null, null));
+        rows.add(action("Открыть журнал", () -> "", () -> presentFragment(new com.comind.journal.JournalActivity())));
+        rows.add(new Row(TYPE_CHECK, "Вести журнал", CoMindConfig::journalEnabled, CoMindConfig::setJournalEnabled));
+        rows.add(new Row(TYPE_CHECK, "Записывать статусы «в сети»", CoMindConfig::journalStatuses, CoMindConfig::setJournalStatuses));
+        rows.add(action("Хранить", () -> CoMindConfig.journalKeepDays() == 0 ? "всегда" : CoMindConfig.journalKeepDays() + " дн.", this::chooseKeepDays));
+        rows.add(new Row(TYPE_INFO, "Записываются сообщения, правки, удаления, прочтения, статусы, изменения профилей, звонки, реакции, вступления и выходы участников и действия ИИ. Всё хранится только на телефоне. Журнал одного чата — в меню чата → «Журнал чата».", null, null));
+
         rows.add(new Row(TYPE_HEADER, "История сообщений", null, null));
         rows.add(new Row(TYPE_CHECK, "Сохранять удалённые сообщения",
                 CoMindConfig::saveDeletedMessages, CoMindConfig::setSaveDeletedMessages));
@@ -287,5 +294,19 @@ public class CoMindSettingsActivity extends BaseFragment {
                 ((TextInfoPrivacyCell) holder.itemView).setText(row.text);
             }
         }
+    }
+
+    private void chooseKeepDays() {
+        int[] values = {7, 30, 90, 365, 0};
+        CharSequence[] names = {"7 дней", "30 дней", "90 дней", "1 год", "Всегда"};
+        org.telegram.ui.ActionBar.AlertDialog.Builder b = new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity());
+        b.setTitle("Хранить журнал");
+        b.setItems(names, (d, which) -> {
+            CoMindConfig.setJournalKeepDays(values[which]);
+            if (listView != null && listView.getAdapter() != null) {
+                listView.getAdapter().notifyDataSetChanged();
+            }
+        });
+        showDialog(b.create());
     }
 }

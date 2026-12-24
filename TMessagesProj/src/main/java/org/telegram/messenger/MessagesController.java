@@ -19162,6 +19162,9 @@ public class MessagesController extends BaseController implements NotificationCe
             });
         }
 
+        // CoMind: event journal
+        com.comind.journal.Journal.onUpdates(currentAccount, updates, usersArr, chatsArr);
+
         int interfaceUpdateMask = 0;
         long clientUserId = getUserConfig().getClientUserId();
 

@@ -464,6 +464,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int nkheaderbtn_reload_messages = 2035;
     private final static int comind_deleted_messages = 2100;
     private final static int comind_ai_chat = 2101;
+    private final static int comind_journal = 2102;
 
     // shared with actionbar
     public final static int nkbtn_translate = 2008;
@@ -4881,6 +4882,7 @@ public class ChatActivity extends BaseFragment implements
                 reloadMessagesItem = headerItem.lazilyAddSubItem(nkheaderbtn_reload_messages, com.google.android.gms.cast.framework.R.drawable.quantum_ic_refresh_white_24, LocaleController.getString(R.string.ClearCache));
                 headerItem.lazilyAddSubItem(comind_deleted_messages, R.drawable.msg_recent, "Удалённые сообщения");
                 headerItem.lazilyAddSubItem(comind_ai_chat, R.drawable.msg_bot, "ИИ в этом чате");
+                headerItem.lazilyAddSubItem(comind_journal, R.drawable.msg_log, "Журнал чата");
                 if (ChatObject.isMegagroup(currentChat) || currentChat != null && !ChatObject.isChannel(currentChat)) {
                     headerItem.lazilyAddSubItem(nkheaderbtn_zibi, R.drawable.msg_delete, LocaleController.getString("DeleteAllFromSelf", R.string.DeleteAllFromSelf));
                 }
@@ -47057,6 +47059,8 @@ public class ChatActivity extends BaseFragment implements
             presentFragment(new com.comind.history.DeletedMessagesActivity(dialog_id));
         } else if (id == comind_ai_chat) {
             com.comind.agent.ChatAiDialog.show(this, dialog_id);
+        } else if (id == comind_journal) {
+            presentFragment(new com.comind.journal.JournalActivity(dialog_id));
         } else if (id == nkheaderbtn_reload_messages) {
             getMessagesStorage().deleteDialog(dialog_id, 2);
             presentFragment(ChatActivity.of(dialog_id), true);

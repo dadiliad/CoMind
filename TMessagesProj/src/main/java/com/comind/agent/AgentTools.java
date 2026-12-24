@@ -56,13 +56,15 @@ public final class AgentTools {
                 "- move_to_folder {\"chats\": [названия или id], \"folder\": название} — добавить чаты в папку (создаётся, если нет).\n" +
                 "- create_task {\"instruction\": что сделать, \"time\": \"ЧЧ:ММ\" или \"\", \"every_minutes\": число или 0} — задача по таймеру (time — ежедневно в это время; every_minutes — повторять; оба пустые — один раз через минуту).\n" +
                 "- list_tasks {} ; delete_task {\"id\": число}\n" +
+                "- search_journal {\"query\": текст или \"\", \"chat\": название или \"\", \"type\": \"status|call|delete|edit|read|profile|\"} — журнал событий: кто был в сети, звонки, удаления, прочтения.\n" +
                 "- deleted_messages {\"chat\": название или id} — сообщения, которые удалили собеседники.\n" +
                 "- set_chat_ai {\"chat\": название или id, \"mode\": \"off|draft|auto\", \"persona\": текст} — разрешить ИИ отвечать в чате.\n";
     }
 
     /** Tools whose result is shown to the user as is. */
     static boolean isListing(String name) {
-        return "list_tasks".equals(name) || "list_folders".equals(name) || "deleted_messages".equals(name);
+        return "list_tasks".equals(name) || "list_folders".equals(name) || "deleted_messages".equals(name)
+                || "search_journal".equals(name);
     }
 
     /** Tools that change something (done or queued for confirmation), after which the agent should report back. */
@@ -102,6 +104,8 @@ public final class AgentTools {
                     return listTasks();
                 case "delete_task":
                     return AssistantStore.get().deleteTask(account, args.optLong("id")) ? "Задача удалена." : "Нет такой задачи.";
+                case "search_journal":
+                    return searchJournal(args.optString("query", ""), args.optString("chat", ""), args.optString("type", ""), args.optInt("limit", 20));
                 case "deleted_messages":
                     return deletedMessages(resolveChat(args.optString("chat")));
                 case "set_chat_ai":
@@ -319,6 +323,31 @@ public final class AgentTools {
         return sb.toString();
     }
 
+    private String searchJournal(String query, String chat, String type, int limit) throws Exception {
+        long did = TextUtils.isEmpty(chat) ? 0 : resolveChat(chat);
+        int[] types = null;
+        switch (type) {
+            case "status": types = new int[]{com.comind.journal.Journal.STATUS}; break;
+            case "call": types = new int[]{com.comind.journal.Journal.CALL}; break;
+            case "delete": types = new int[]{com.comind.journal.Journal.DELETE}; break;
+            case "edit": types = new int[]{com.comind.journal.Journal.EDIT}; break;
+            case "read": types = new int[]{com.comind.journal.Journal.READ}; break;
+            case "profile": types = new int[]{com.comind.journal.Journal.PROFILE}; break;
+        }
+        ArrayList<com.comind.journal.JournalDb.Event> list = com.comind.journal.JournalDb.get()
+                .query(account, types, did, query, 0, Math.max(1, Math.min(limit, 50)));
+        if (list.isEmpty()) {
+            return "В журнале ничего не найдено.";
+        }
+        SimpleDateFormat fmt = new SimpleDateFormat("dd.MM HH:mm", Locale.US);
+        StringBuilder sb = new StringBuilder();
+        for (com.comind.journal.JournalDb.Event e : list) {
+            sb.append('[').append(fmt.format(new Date(e.ts))).append("] ")
+                    .append(com.comind.journal.Journal.typeName(e.type)).append(" · ").append(e.title).append(": ").append(e.text).append('\n');
+        }
+        return sb.toString();
+    }
+
     private String deletedMessages(long did) {
         ArrayList<HistoryDb.Entry> list = HistoryDb.get().getDeleted(account, did, 30);
         if (list.isEmpty()) {
@@ -418,6 +447,13 @@ public final class AgentTools {
 
     /** Executes a confirmed action. Runs on any thread. */
     static String execute(int account, JSONObject a) throws Exception {
+        String result = executeInner(account, a);
+        com.comind.journal.Journal.ai(account, a.optLong("dialog", 0),
+                a.optString("desc", a.optString("type")) + " → " + result);
+        return result;
+    }
+
+    private static String executeInner(int account, JSONObject a) throws Exception {
         String type = a.optString("type");
         MessagesController mc = MessagesController.getInstance(account);
         switch (type) {

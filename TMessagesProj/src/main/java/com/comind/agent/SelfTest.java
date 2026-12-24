@@ -94,6 +94,21 @@ public final class SelfTest {
         new JSONObject(json);
         Log.i(TAG, "STEP json (" + (System.currentTimeMillis() - t0) + " ms): " + json);
 
+        // Journal: feed a fake "user went online" update through the real hook, then read it back.
+        org.telegram.tgnet.tl.TL_update.TL_updateUserStatus st = new org.telegram.tgnet.tl.TL_update.TL_updateUserStatus();
+        st.user_id = 777000;
+        st.status = new org.telegram.tgnet.TLRPC.TL_userStatusOnline();
+        java.util.ArrayList<org.telegram.tgnet.TLRPC.Update> ups = new java.util.ArrayList<>();
+        ups.add(st);
+        com.comind.journal.Journal.onUpdates(UserConfig.selectedAccount, ups, null, null);
+        Thread.sleep(2500);
+        int journalRows = com.comind.journal.JournalDb.get().count(UserConfig.selectedAccount);
+        Log.i(TAG, "STEP journal rows: " + journalRows);
+        if (journalRows == 0) {
+            Log.e(TAG, "FAIL journal is empty");
+            return;
+        }
+
         org.json.JSONArray requests = cfg.optJSONArray("requests");
         if (requests == null) {
             requests = new org.json.JSONArray().put(cfg.optString("request", "Какие у меня задачи?"));

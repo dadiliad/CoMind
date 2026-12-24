@@ -61,4 +61,31 @@ public final class CoMindConfig {
     public static void setStoriesInProfile(boolean value) {
         prefs().edit().putBoolean("stories_profile", value).apply();
     }
+
+    /** Event journal ("log everything"). */
+    public static boolean journalEnabled() {
+        return prefs().getBoolean("journal", true);
+    }
+
+    public static void setJournalEnabled(boolean value) {
+        prefs().edit().putBoolean("journal", value).apply();
+    }
+
+    /** Also log contacts going online/offline (many rows). */
+    public static boolean journalStatuses() {
+        return prefs().getBoolean("journal_statuses", true);
+    }
+
+    public static void setJournalStatuses(boolean value) {
+        prefs().edit().putBoolean("journal_statuses", value).apply();
+    }
+
+    /** How long to keep journal rows, in days; 0 = forever. */
+    public static int journalKeepDays() {
+        return prefs().getInt("journal_keep_days", 90);
+    }
+
+    public static void setJournalKeepDays(int value) {
+        prefs().edit().putInt("journal_keep_days", value).apply();
+    }
 }
