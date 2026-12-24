@@ -60,6 +60,11 @@ public final class AgentTools {
                 "- set_chat_ai {\"chat\": название или id, \"mode\": \"off|draft|auto\", \"persona\": текст} — разрешить ИИ отвечать в чате.\n";
     }
 
+    /** Tools whose result is shown to the user as is. */
+    static boolean isListing(String name) {
+        return "list_tasks".equals(name) || "list_folders".equals(name) || "deleted_messages".equals(name);
+    }
+
     /** Tools that change something (done or queued for confirmation), after which the agent should report back. */
     static boolean isAction(String name) {
         switch (name) {

@@ -121,6 +121,11 @@ public final class Agent {
                         toolResult = toolResult.substring(0, 6000) + "\n…(обрезано)";
                     }
                     lastToolResult = toolResult;
+                    if (AgentTools.isListing(tool)) {
+                        // Already a readable answer; a small model would only paraphrase it badly.
+                        result.text = toolResult;
+                        break;
+                    }
                     if (AgentTools.isAction(tool)) {
                         // An action was done or queued for confirmation: report it instead of wandering on.
                         forceReply = true;
