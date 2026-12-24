@@ -51,7 +51,7 @@ public final class AgentTools {
                 "- list_chats {\"query\": текст или \"\", \"filter\": \"all|unread|users|groups|channels\", \"limit\": число} — найти чаты.\n" +
                 "- read_chat {\"chat\": название или id, \"limit\": число} — последние сообщения чата.\n" +
                 "- send_message {\"chat\": название или id, \"text\": текст} — отправить сообщение.\n" +
-                "- set_notifications {\"chat\": название или id, \"mute_minutes\": число} — 0 включить уведомления, -1 выключить навсегда, N — выключить на N минут.\n" +
+                "- set_notifications {\"chat\": название или id, \"duration\": \"on\" | \"off\" | срок словами, например \"2 часа\", \"30 минут\", \"1 день\"} — включить (on), выключить навсегда (off) или выключить на срок.\n" +
                 "- list_folders {} — папки чатов.\n" +
                 "- move_to_folder {\"chats\": [названия или id], \"folder\": название} — добавить чаты в папку (создаётся, если нет).\n" +
                 "- create_task {\"instruction\": что сделать, \"time\": \"ЧЧ:ММ\" или \"\", \"every_minutes\": число или 0} — задача по таймеру (time — ежедневно в это время; every_minutes — повторять; оба пустые — один раз через минуту).\n" +
@@ -94,7 +94,8 @@ public final class AgentTools {
                 case "send_message":
                     return sendMessage(resolveChat(args.optString("chat")), args.optString("text"));
                 case "set_notifications":
-                    return setNotifications(resolveChat(args.optString("chat")), args.optInt("mute_minutes", -1));
+                    return setNotifications(resolveChat(args.optString("chat")),
+                            args.has("duration") ? parseDuration(args.optString("duration")) : args.optInt("mute_minutes", -1));
                 case "list_folders":
                     return listFolders();
                 case "move_to_folder":
@@ -420,6 +421,33 @@ public final class AgentTools {
         return runOrQueue(a, did, "send", "отправить в «" + chatName(did) + "»: " + text);
     }
 
+    /** "on" → 0, "off" → -1, "2 часа" / "30 минут" / "1 день" / "2 hours" → minutes. */
+    static int parseDuration(String d) {
+        if (d == null) {
+            return -1;
+        }
+        String s = d.trim().toLowerCase(Locale.ROOT);
+        if (s.isEmpty() || s.equals("off") || s.contains("навсегда") || s.equals("выкл") || s.equals("выключить")) {
+            return -1;
+        }
+        if (s.equals("on") || s.equals("вкл") || s.equals("включить") || s.equals("0")) {
+            return 0;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+(?:[.,]\\d+)?)").matcher(s);
+        double n = m.find() ? Double.parseDouble(m.group(1).replace(',', '.')) : 1;
+        int unit;
+        if (s.contains("нед") || s.contains("week")) {
+            unit = 7 * 24 * 60;
+        } else if (s.contains("дн") || s.contains("ден") || s.contains("сут") || s.contains("day")) {
+            unit = 24 * 60;
+        } else if (s.contains("час") || s.contains("hour") || s.matches(".*\\d\\s*ч.*")) {
+            unit = 60;
+        } else {
+            unit = 1;
+        }
+        return Math.max(1, (int) Math.round(n * unit));
+    }
+
     private String setNotifications(long did, int minutes) throws Exception {
         JSONObject a = new JSONObject().put("type", "mute").put("dialog", did).put("minutes", minutes);
         String what = minutes == 0 ? "включить уведомления" : minutes < 0 ? "выключить уведомления" : "выключить уведомления на " + minutes + " мин";
@@ -463,9 +491,11 @@ public final class AgentTools {
         t.instruction = instruction;
         t.timeOfDay = -1;
         t.everyMinutes = Math.max(0, everyMinutes);
-        if (!TextUtils.isEmpty(time) && time.matches("\\d{1,2}:\\d{2}")) {
-            String[] p = time.split(":");
-            t.timeOfDay = Integer.parseInt(p[0]) * 60 + Integer.parseInt(p[1]);
+        if (!TextUtils.isEmpty(time) && time.trim().matches("\\d{1,2}[:.]\\d{2}")) {
+            String[] p = time.trim().split("[:.]");
+            t.timeOfDay = Math.min(23, Integer.parseInt(p[0])) * 60 + Math.min(59, Integer.parseInt(p[1]));
+            // A time of day means "daily at that time"; small models often add a bogus repeat interval too.
+            t.everyMinutes = 0;
         }
         if (t.everyMinutes > 0 && t.everyMinutes < 15) {
             t.everyMinutes = 15;

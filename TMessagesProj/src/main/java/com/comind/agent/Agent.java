@@ -92,7 +92,7 @@ public final class Agent {
                 }
                 boolean replyOnly = forceReply || step == MAX_STEPS - 1;
                 String out = LlmEngine.chat(msgs, replyOnly ? LlmEngine.REPLY_GRAMMAR : LlmEngine.JSON_GRAMMAR,
-                        replyOnly ? 300 : 512, 0.2f, null);
+                        replyOnly ? 300 : 512, 0f, null);
                 JSONObject obj = parseJson(out);
                 if (obj == null) {
                     result.text = out;

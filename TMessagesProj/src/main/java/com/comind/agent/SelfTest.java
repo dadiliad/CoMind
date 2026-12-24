@@ -135,6 +135,15 @@ public final class SelfTest {
             return;
         }
 
+        // Duration parsing for set_notifications.
+        int d1 = AgentTools.parseDuration("2 часа"), d2 = AgentTools.parseDuration("30 минут"),
+                d3 = AgentTools.parseDuration("1 день"), d4 = AgentTools.parseDuration("off"), d5 = AgentTools.parseDuration("on");
+        Log.i(TAG, "STEP durations: " + d1 + " " + d2 + " " + d3 + " " + d4 + " " + d5);
+        if (d1 != 120 || d2 != 30 || d3 != 1440 || d4 != -1 || d5 != 0) {
+            Log.e(TAG, "FAIL duration parsing");
+            return;
+        }
+
         // Interest model: like a post about space, dislike one about football, check the ranking.
         com.comind.feed.InterestModel im = com.comind.feed.InterestModel.get();
         im.rate(UserConfig.selectedAccount, -1001, 1, "Запуск ракеты к Марсу: новая космическая миссия NASA", 1);
