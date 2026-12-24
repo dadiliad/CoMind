@@ -170,6 +170,30 @@ public final class SelfTest {
                     + (r.actions != null ? " actions=" + r.actions : ""));
         }
         Log.i(TAG, "tasks: " + AssistantStore.get().tasks(UserConfig.selectedAccount, false).size());
+        // Local actions (work without login): agent mutes a chat by id; a confirmed draft lands in the chat.
+        int acc = UserConfig.selectedAccount;
+        boolean trust = AgentPrefs.trustActions(acc);
+        AgentPrefs.setTrustActions(acc, true);
+        Agent.Result mr = Agent.run(acc, new ArrayList<>(), "Выключи уведомления в чате 777000 на 2 часа", false, null);
+        AgentPrefs.setTrustActions(acc, trust);
+        Thread.sleep(1500);
+        java.util.concurrent.atomic.AtomicBoolean muted = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.concurrent.CountDownLatch ml = new java.util.concurrent.CountDownLatch(1);
+        org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
+            muted.set(org.telegram.messenger.MessagesController.getInstance(acc).isDialogMuted(777000, 0));
+            ml.countDown();
+        });
+        ml.await(10, java.util.concurrent.TimeUnit.SECONDS);
+        Log.i(TAG, "STEP local mute: " + mr.text + " → muted=" + muted.get());
+        String draftResult = AgentTools.execute(acc, new JSONObject().put("type", "draft").put("dialog", 777000L).put("text", "черновик от CoMind"));
+        Thread.sleep(1000);
+        org.telegram.tgnet.TLRPC.DraftMessage draft = org.telegram.messenger.MediaDataController.getInstance(acc).getDraft(777000, 0);
+        boolean draftOk = draft != null && draft.message != null && draft.message.contains("CoMind");
+        Log.i(TAG, "STEP local draft: " + draftResult + " → " + (draftOk ? "draft saved" : "NO draft"));
+        if (!muted.get() || !draftOk) {
+            Log.e(TAG, "FAIL local actions");
+            return;
+        }
         if (cfg.optBoolean("live")) {
             if (!LiveTest.run(UserConfig.selectedAccount)) {
                 Log.e(TAG, "FAIL live test");
