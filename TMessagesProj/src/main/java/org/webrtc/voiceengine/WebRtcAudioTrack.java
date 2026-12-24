@@ -178,6 +178,8 @@ public class WebRtcAudioTrack {
           byteBuffer.put(emptyBytes);
           byteBuffer.position(0);
         }
+        // CoMind: call recording tap (the other side)
+        com.comind.calls.CallRecorder.onSpeaker(byteBuffer, sizeInBytes, sampleRate, audioTrack.getChannelCount());
         int bytesWritten = writeBytes(audioTrack, byteBuffer, sizeInBytes, blocking);
         if (bytesWritten != sizeInBytes) {
           Logging.e(TAG, "AudioTrack.write played invalid number of bytes: " + bytesWritten);

@@ -80,6 +80,10 @@ public class CoMindSettingsActivity extends BaseFragment {
                 () -> com.comind.agent.AgentPrefs.signAutoReplies(currentAccount), v -> com.comind.agent.AgentPrefs.setSignAutoReplies(currentAccount, v)));
         rows.add(new Row(TYPE_INFO, "Модель работает прямо на телефоне, переписка никуда не отправляется. В каком чате ИИ может отвечать, выбирается в меню чата → «ИИ в этом чате». Голосовые команды распознаются встроенной диктовкой Telegram.", null, null));
 
+        rows.add(new Row(TYPE_HEADER, "Звонки", null, null));
+        rows.add(new Row(TYPE_CHECK, "Записывать звонки", CoMindConfig::recordCalls, CoMindConfig::setRecordCalls));
+        rows.add(new Row(TYPE_INFO, "Звонки (личные и групповые) записываются автоматически с момента соединения в «Загрузки/CoMind/Calls» в формате M4A: левый канал — вы, правый — собеседник. Запись идёт из аудиопотока самого клиента, поэтому работает на любом телефоне. Во многих странах записывать разговор можно только с согласия собеседника — предупредите его.", null, null));
+
         rows.add(new Row(TYPE_HEADER, "Журнал событий", null, null));
         rows.add(action("Открыть журнал", () -> "", () -> presentFragment(new com.comind.journal.JournalActivity())));
         rows.add(new Row(TYPE_CHECK, "Вести журнал", CoMindConfig::journalEnabled, CoMindConfig::setJournalEnabled));

@@ -109,6 +109,32 @@ public final class SelfTest {
             return;
         }
 
+        // Call recorder: two seconds of synthetic "call" audio (440 Hz me, 660 Hz the other side), 10 ms chunks.
+        java.io.File rec = com.comind.calls.CallRecorder.start("selftest");
+        java.nio.ByteBuffer chunk = java.nio.ByteBuffer.allocateDirect(960 * 2);
+        for (int n = 0; n < 200; n++) {
+            for (int side = 0; side < 2; side++) {
+                chunk.clear();
+                for (int i = 0; i < 480; i++) {
+                    double t = (n * 480 + i) / 48000.0;
+                    short v = (short) (8000 * Math.sin(2 * Math.PI * (side == 0 ? 440 : 660) * t));
+                    chunk.put((byte) v).put((byte) (v >> 8));
+                }
+                if (side == 0) {
+                    com.comind.calls.CallRecorder.onMic(chunk, 960, 48000, 1);
+                } else {
+                    com.comind.calls.CallRecorder.onSpeaker(chunk, 960, 48000, 1);
+                }
+            }
+            Thread.sleep(10);
+        }
+        java.io.File recDone = com.comind.calls.CallRecorder.stop();
+        Log.i(TAG, "STEP call recording: " + (recDone != null ? recDone.getAbsolutePath() + " " + recDone.length() + " bytes" : "none (start=" + rec + ")"));
+        if (recDone == null || recDone.length() < 1000) {
+            Log.e(TAG, "FAIL call recording");
+            return;
+        }
+
         // Interest model: like a post about space, dislike one about football, check the ranking.
         com.comind.feed.InterestModel im = com.comind.feed.InterestModel.get();
         im.rate(UserConfig.selectedAccount, -1001, 1, "Запуск ракеты к Марсу: новая космическая миссия NASA", 1);

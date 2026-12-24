@@ -4297,6 +4297,7 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		if (BuildVars.LOGS_ENABLED) {
 			FileLog.d("=============== VoIPService STOPPING ===============");
 		}
+		com.comind.calls.CallRecording.onEnded();
 		stopForeground(true);
 		stopRinging();
 		if (currentAccount >= 0) {
@@ -5620,6 +5621,8 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 				if (callStartTime == 0) {
 					callStartTime = SystemClock.elapsedRealtime();
 				}
+				// CoMind: automatic call recording
+				com.comind.calls.CallRecording.onEstablished(VoIPService.this);
 				//peerCapabilities = tgVoip.getPeerCapabilities();
 			}
 			if (newState == STATE_FAILED) {
@@ -5706,6 +5709,7 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		if (BuildVars.LOGS_ENABLED) {
 			FileLog.d("Call " + getCallID() + " ended");
 		}
+		com.comind.calls.CallRecording.onEnded();
 		isCallEnded = true;
 		if (groupCall != null && (!playedConnectedSound || onDestroyRunnable != null)) {
 			needPlayEndSound = false;

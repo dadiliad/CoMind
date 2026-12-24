@@ -196,6 +196,8 @@ public class WebRtcAudioRecord {
           // It's possible we've been shut down during the read, and stopRecording() tried and
           // failed to join this thread. To be a bit safer, try to avoid calling any native methods
           // in case they've been unregistered after stopRecording() returned.
+          // CoMind: call recording tap (my voice)
+          com.comind.calls.CallRecorder.onMic(byteBuffer, bytesRead, audioRecord.getSampleRate(), requestedChannels);
           if (keepAlive) {
             try {
               nativeDataIsRecorded(bytesRead, nativeAudioRecord);

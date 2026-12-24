@@ -88,4 +88,13 @@ public final class CoMindConfig {
     public static void setJournalKeepDays(int value) {
         prefs().edit().putInt("journal_keep_days", value).apply();
     }
+
+    /** Record calls automatically from the client's own audio streams. */
+    public static boolean recordCalls() {
+        return prefs().getBoolean("record_calls", false);
+    }
+
+    public static void setRecordCalls(boolean value) {
+        prefs().edit().putBoolean("record_calls", value).apply();
+    }
 }

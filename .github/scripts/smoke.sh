@@ -55,6 +55,10 @@ if [ -f qwen2.5-0.5b-q4.gguf ]; then
   grep -E "CoMindSelfTest|comindllm|llama" "$OUT/logcat.txt" > "$OUT/selftest.txt"
   echo "=== selftest"; cat "$OUT/selftest.txt" | head -60
   adb exec-out screencap -p > "$OUT/after-selftest.png" 2>/dev/null
+  adb shell am start -n "$PKG/org.telegram.ui.LaunchActivity" --ez comind_open_feed true > /dev/null 2>&1
+  sleep 6
+  adb exec-out screencap -p > "$OUT/feed.png" 2>/dev/null
+  adb shell 'ls -l /sdcard/Download/CoMind/Calls/' > "$OUT/calls-dir.txt" 2>&1
   adb shell am start -n "$PKG/org.telegram.ui.LaunchActivity" --ez comind_open_journal true > /dev/null 2>&1
   sleep 6
   adb exec-out screencap -p > "$OUT/journal.png" 2>/dev/null
