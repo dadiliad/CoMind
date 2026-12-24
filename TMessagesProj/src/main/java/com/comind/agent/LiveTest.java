@@ -155,34 +155,38 @@ final class LiveTest {
 
     private static boolean login(int account) throws Exception {
         ConnectionsManager cm = ConnectionsManager.getInstance(account);
-        String phone = "999662" + String.format(java.util.Locale.US, "%04d", new Random().nextInt(10000));
-        TLRPC.TL_codeSettings settings = new TLRPC.TL_codeSettings();
-        TLRPC.TL_auth_sendCode send = new TLRPC.TL_auth_sendCode();
-        send.api_id = NekoXConfig.currentAppId();
-        send.api_hash = NekoXConfig.currentAppHash();
-        send.phone_number = phone;
-        send.settings = settings;
-        TLObject sent = request(account, send, ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin
-                | ConnectionsManager.RequestFlagTryDifferentDc | ConnectionsManager.RequestFlagEnableUnauthorized);
-        if (!(sent instanceof TLRPC.auth_SentCode)) {
-            Log.e(TAG, "LIVE sendCode failed: " + sent);
-            return false;
-        }
-        TLRPC.auth_SentCode sc = (TLRPC.auth_SentCode) sent;
-        String hash = sc.phone_code_hash;
-        Log.i(TAG, "LIVE code sent: type=" + (sc.type == null ? null : sc.type.getClass().getSimpleName())
-                + " length=" + (sc.type == null ? 0 : sc.type.length) + " dc=" + cm.getCurrentDatacenterId());
         TLObject auth = null;
-        for (String code : new String[]{"22222", "11111", "33333", "44444", "55555"}) {
+        String phone = null;
+        String hash = null;
+        for (int attempt = 0; attempt < 6 && !(auth instanceof TLRPC.auth_Authorization); attempt++) {
+            int dc = 1 + attempt % 3;
+            phone = "99966" + dc + String.format(java.util.Locale.US, "%04d", new Random().nextInt(10000));
+            TLRPC.TL_auth_sendCode send = new TLRPC.TL_auth_sendCode();
+            send.api_id = NekoXConfig.currentAppId();
+            send.api_hash = NekoXConfig.currentAppHash();
+            send.phone_number = phone;
+            send.settings = new TLRPC.TL_codeSettings();
+            TLObject sent = request(account, send, ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin
+                    | ConnectionsManager.RequestFlagTryDifferentDc | ConnectionsManager.RequestFlagEnableUnauthorized);
+            if (!(sent instanceof TLRPC.auth_SentCode)) {
+                Log.e(TAG, "LIVE sendCode failed for " + phone);
+                Thread.sleep(3000);
+                continue;
+            }
+            TLRPC.auth_SentCode sc = (TLRPC.auth_SentCode) sent;
+            hash = sc.phone_code_hash;
+            int len = sc.type != null && sc.type.length > 0 ? sc.type.length : 5;
+            String code = new String(new char[len]).replace('\0', (char) ('0' + dc));
+            Log.i(TAG, "LIVE " + phone + " code type=" + (sc.type == null ? null : sc.type.getClass().getSimpleName())
+                    + " len=" + len + " connected dc=" + cm.getCurrentDatacenterId() + " trying " + code);
             TLRPC.TL_auth_signIn in = new TLRPC.TL_auth_signIn();
             in.phone_number = phone;
             in.phone_code_hash = hash;
-            in.phone_code = sc.type != null && sc.type.length > 0 && sc.type.length != 5 ? new String(new char[sc.type.length]).replace('\0', code.charAt(0)) : code;
+            in.phone_code = code;
             in.flags |= 1;
             auth = request(account, in, ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
-            if (!(auth instanceof TLRPC.TL_error) || !"PHONE_CODE_INVALID".equals(((TLRPC.TL_error) auth).text)) {
-                Log.i(TAG, "LIVE code accepted: " + in.phone_code);
-                break;
+            if (!(auth instanceof TLRPC.auth_Authorization)) {
+                Thread.sleep(8000);
             }
         }
         if (auth instanceof TLRPC.TL_auth_authorizationSignUpRequired) {
