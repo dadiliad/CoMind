@@ -3259,6 +3259,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             ActionBarMenuItem comindAssistantItem = menu.addItem(9701, R.drawable.msg_bot);
             comindAssistantItem.setContentDescription("Ассистент");
             comindAssistantItem.setOnClickListener(v -> presentFragment(new com.comind.agent.AssistantActivity()));
+            // CoMind: the "For you" feed
+            ActionBarMenuItem comindFeedItem = menu.addItem(9702, R.drawable.msg_fave);
+            comindFeedItem.setContentDescription("Для вас");
+            comindFeedItem.setOnClickListener(v -> presentFragment(new com.comind.feed.FeedActivity()));
 
             updateProxyButton(false, false);
         }

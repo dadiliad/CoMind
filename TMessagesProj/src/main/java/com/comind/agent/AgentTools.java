@@ -56,6 +56,7 @@ public final class AgentTools {
                 "- move_to_folder {\"chats\": [названия или id], \"folder\": название} — добавить чаты в папку (создаётся, если нет).\n" +
                 "- create_task {\"instruction\": что сделать, \"time\": \"ЧЧ:ММ\" или \"\", \"every_minutes\": число или 0} — задача по таймеру (time — ежедневно в это время; every_minutes — повторять; оба пустые — один раз через минуту).\n" +
                 "- list_tasks {} ; delete_task {\"id\": число}\n" +
+                "- for_you {\"limit\": число} — самые интересные пользователю свежие посты каналов (лента «Для вас»).\n" +
                 "- search_journal {\"query\": текст или \"\", \"chat\": название или \"\", \"type\": \"status|call|delete|edit|read|profile|\"} — журнал событий: кто был в сети, звонки, удаления, прочтения.\n" +
                 "- deleted_messages {\"chat\": название или id} — сообщения, которые удалили собеседники.\n" +
                 "- set_chat_ai {\"chat\": название или id, \"mode\": \"off|draft|auto\", \"persona\": текст} — разрешить ИИ отвечать в чате.\n";
@@ -64,7 +65,7 @@ public final class AgentTools {
     /** Tools whose result is shown to the user as is. */
     static boolean isListing(String name) {
         return "list_tasks".equals(name) || "list_folders".equals(name) || "deleted_messages".equals(name)
-                || "search_journal".equals(name);
+                || "search_journal".equals(name) || "for_you".equals(name);
     }
 
     /** Tools that change something (done or queued for confirmation), after which the agent should report back. */
@@ -104,6 +105,8 @@ public final class AgentTools {
                     return listTasks();
                 case "delete_task":
                     return AssistantStore.get().deleteTask(account, args.optLong("id")) ? "Задача удалена." : "Нет такой задачи.";
+                case "for_you":
+                    return forYou(args.optInt("limit", 7));
                 case "search_journal":
                     return searchJournal(args.optString("query", ""), args.optString("chat", ""), args.optString("type", ""), args.optInt("limit", 20));
                 case "deleted_messages":
@@ -319,6 +322,20 @@ public final class AgentTools {
         StringBuilder sb = new StringBuilder();
         for (AssistantStore.Task t : tasks) {
             sb.append(t.describe()).append('\n');
+        }
+        return sb.toString();
+    }
+
+    private String forYou(int limit) {
+        ArrayList<com.comind.feed.FeedActivity.Post> posts = com.comind.feed.FeedActivity.rank(account);
+        if (posts.isEmpty()) {
+            return "Свежих постов каналов в кэше нет.";
+        }
+        StringBuilder sb = new StringBuilder("Интересное в каналах:\n");
+        for (int i = 0; i < Math.min(Math.max(1, Math.min(limit, 15)), posts.size()); i++) {
+            com.comind.feed.FeedActivity.Post p = posts.get(i);
+            String t = p.text.replace('\n', ' ');
+            sb.append(i + 1).append(". ").append(p.channel).append(": ").append(t.length() > 160 ? t.substring(0, 160) + "…" : t).append('\n');
         }
         return sb.toString();
     }

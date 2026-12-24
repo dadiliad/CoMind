@@ -8243,6 +8243,43 @@ public class MessagesStorage extends BaseController {
         return result;
     }
 
+    // CoMind: recent cached posts of channels (and megagroups; the caller filters), newest first, for the "For you" feed.
+    public ArrayList<TLRPC.Message> comindChannelPosts(int sinceDate, int limit) {
+        ArrayList<TLRPC.Message> result = new ArrayList<>();
+        CountDownLatch latch = new CountDownLatch(1);
+        storageQueue.postRunnable(() -> {
+            SQLiteCursor cursor = null;
+            try {
+                cursor = database.queryFinalized(String.format(Locale.US,
+                        "SELECT uid, data FROM messages_v2 WHERE uid < 0 AND is_channel = 1 AND mid > 0 AND date > %d ORDER BY date DESC LIMIT %d", sinceDate, limit));
+                while (cursor.next()) {
+                    long uid = cursor.longValue(0);
+                    NativeByteBuffer data = cursor.byteBufferValue(1);
+                    if (data != null) {
+                        TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                        data.reuse();
+                        if (message != null) {
+                            message.dialog_id = uid;
+                            result.add(message);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                checkSQLException(e);
+            } finally {
+                if (cursor != null) {
+                    cursor.dispose();
+                }
+                latch.countDown();
+            }
+        });
+        try {
+            latch.await();
+        } catch (InterruptedException ignore) {
+        }
+        return result;
+    }
+
     // CoMind: copies of cached messages taken right before they are deleted or overwritten.
     // dialogId == 0 means "any non-channel dialog" (ids of private chats and groups are unique per account).
     public void comindSnapshot(long dialogId, ArrayList<Integer> mids, boolean deleted, ArrayList<TLRPC.Message> newVersions) {

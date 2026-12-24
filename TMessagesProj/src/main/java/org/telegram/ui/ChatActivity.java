@@ -465,6 +465,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int comind_deleted_messages = 2100;
     private final static int comind_ai_chat = 2101;
     private final static int comind_journal = 2102;
+    public final static int OPTION_COMIND_RATE = 2210;
 
     // shared with actionbar
     public final static int nkbtn_translate = 2008;
@@ -33118,6 +33119,13 @@ public class ChatActivity extends BaseFragment implements
             final ArrayList<Integer> options = new ArrayList<>();
             View optionsView = null;
 
+            // CoMind: rate channel posts for the "For you" feed
+            if (currentChat != null && ChatObject.isChannelAndNotMegaGroup(currentChat) && message.getId() > 0 && chatMode == 0) {
+                int rating = com.comind.feed.InterestModel.get().ratingOf(currentAccount, dialog_id, message.getId());
+                items.add(rating == 1 ? "👍 Оценено · изменить" : rating == -1 ? "👎 Оценено · изменить" : "Оценить пост для «Для вас»");
+                options.add(OPTION_COMIND_RATE);
+                icons.add(R.drawable.msg_fave);
+            }
             if (AndroidUtilities.isAccessibilityScreenReaderEnabled() && message.messageOwner != null && message.messageOwner.from_id != null && message.messageOwner.from_id.user_id != getUserConfig().clientUserId && chatMode != MODE_SAVED) {
                 items.add(LocaleController.getString(R.string.OpenProfile));
                 options.add(OPTION_OPEN_PROFILE);
@@ -35526,6 +35534,22 @@ public class ChatActivity extends BaseFragment implements
         }
         boolean preserveDim = false;
         switch (option) {
+            case OPTION_COMIND_RATE: {
+                final MessageObject rated = selectedObject;
+                final String postText = com.comind.history.HistoryRecorder.describe(rated.messageOwner);
+                AlertDialog.Builder rb = new AlertDialog.Builder(getParentActivity());
+                rb.setTitle("Этот пост вам…");
+                rb.setItems(new CharSequence[]{"👍 Интересен", "👎 Неинтересен", "Убрать оценку"}, (d, which) -> {
+                    int v = which == 0 ? 1 : which == 1 ? -1 : 0;
+                    final int acc = currentAccount;
+                    final long did = dialog_id;
+                    new Thread(() -> com.comind.feed.InterestModel.get().rate(acc, did, rated.getId(), postText, v), "comindRate").start();
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check,
+                            v == 0 ? "Оценка убрана" : "Учтено в ленте «Для вас»").show();
+                });
+                showDialog(rb.create());
+                break;
+            }
             case OPTION_RETRY: {
                 final MessageObject object = selectedObject;
                 final MessageObject.GroupedMessages group = selectedObjectGroup;

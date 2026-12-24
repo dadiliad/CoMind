@@ -109,6 +109,19 @@ public final class SelfTest {
             return;
         }
 
+        // Interest model: like a post about space, dislike one about football, check the ranking.
+        com.comind.feed.InterestModel im = com.comind.feed.InterestModel.get();
+        im.rate(UserConfig.selectedAccount, -1001, 1, "Запуск ракеты к Марсу: новая космическая миссия NASA", 1);
+        im.rate(UserConfig.selectedAccount, -1002, 1, "Футбольный матч закончился ничьей, болельщики недовольны", -1);
+        com.comind.feed.InterestModel.Profile prof = im.profile(UserConfig.selectedAccount);
+        double space = com.comind.feed.InterestModel.score(prof, -1003, "Ракета стартовала к Марсу, миссия идёт по плану");
+        double ball = com.comind.feed.InterestModel.score(prof, -1003, "Футбольный клуб купил нового игрока перед матчем");
+        Log.i(TAG, "STEP interests: space=" + space + " football=" + ball);
+        if (!(space > 0 && ball < 0)) {
+            Log.e(TAG, "FAIL interest ranking");
+            return;
+        }
+
         org.json.JSONArray requests = cfg.optJSONArray("requests");
         if (requests == null) {
             requests = new org.json.JSONArray().put(cfg.optString("request", "Какие у меня задачи?"));
