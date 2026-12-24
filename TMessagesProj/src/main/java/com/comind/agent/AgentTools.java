@@ -341,7 +341,14 @@ public final class AgentTools {
     }
 
     private String searchJournal(String query, String chat, String type, int limit) throws Exception {
-        long did = TextUtils.isEmpty(chat) ? 0 : resolveChat(chat);
+        long did = 0;
+        if (!TextUtils.isEmpty(chat)) {
+            try {
+                did = resolveChat(chat);
+            } catch (Exception ignore) {
+                // the small model sometimes fills optional fields with junk: search everywhere instead
+            }
+        }
         int[] types = null;
         switch (type) {
             case "status": types = new int[]{com.comind.journal.Journal.STATUS}; break;
