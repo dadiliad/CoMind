@@ -59,20 +59,18 @@ public final class Journal {
     private static final ArrayList<JournalDb.Event> pending = new ArrayList<>();
     private static boolean flushScheduled;
     private static boolean initialized;
+    private static final boolean[] registered = new boolean[UserConfig.MAX_ACCOUNT_COUNT];
 
     private Journal() {
     }
 
     /** Registers the observers for messages sent from this device and trims old rows. Call on the UI thread. */
     public static void init() {
-        if (initialized) {
-            return;
-        }
-        initialized = true;
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (!UserConfig.getInstance(a).isClientActivated()) {
+            if (registered[a] || !UserConfig.getInstance(a).isClientActivated()) {
                 continue;
             }
+            registered[a] = true;
             final int account = a;
             NotificationCenter.getInstance(a).addObserver((id, acc, args) -> {
                 if (id == NotificationCenter.messageReceivedByServer && args.length > 2 && args[2] instanceof TLRPC.Message) {
@@ -80,6 +78,10 @@ public final class Journal {
                 }
             }, NotificationCenter.messageReceivedByServer);
         }
+        if (initialized) {
+            return;
+        }
+        initialized = true;
         long keepDays = CoMindConfig.journalKeepDays();
         if (keepDays > 0) {
             queue.postRunnable(() -> JournalDb.get().deleteOlderThan(System.currentTimeMillis() - keepDays * 86_400_000L), 5000);

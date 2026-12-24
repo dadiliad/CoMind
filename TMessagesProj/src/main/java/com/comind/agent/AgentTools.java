@@ -14,6 +14,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.SendMessagesHelper;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
@@ -187,6 +188,18 @@ public final class AgentTools {
         } catch (NumberFormatException ignore) {
         }
         String q = r.toLowerCase(Locale.ROOT).replace("@", "");
+        switch (q) {
+            case "избранное":
+            case "избранные":
+            case "сохранённые":
+            case "сохраненные":
+            case "saved messages":
+            case "saved":
+            case "себе":
+            case "мне":
+            case "я":
+                return UserConfig.getInstance(account).getClientUserId();
+        }
         ArrayList<Long> exact = new ArrayList<>();
         ArrayList<Long> partial = new ArrayList<>();
         onUi(() -> {

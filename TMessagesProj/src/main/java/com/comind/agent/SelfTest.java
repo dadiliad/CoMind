@@ -170,6 +170,12 @@ public final class SelfTest {
                     + (r.actions != null ? " actions=" + r.actions : ""));
         }
         Log.i(TAG, "tasks: " + AssistantStore.get().tasks(UserConfig.selectedAccount, false).size());
+        if (cfg.optBoolean("live")) {
+            if (!LiveTest.run(UserConfig.selectedAccount)) {
+                Log.e(TAG, "FAIL live test");
+                return;
+            }
+        }
         Log.i(TAG, "PASS");
     }
 
