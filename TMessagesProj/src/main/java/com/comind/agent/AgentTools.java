@@ -41,6 +41,9 @@ public final class AgentTools {
     /** True when run by a scheduled task (no user is watching). */
     final boolean background;
 
+    /** The user's own words for this run, used to fix obviously broken arguments. */
+    String userRequest;
+
     AgentTools(int account, boolean background) {
         this.account = account;
         this.background = background;
@@ -96,7 +99,7 @@ public final class AgentTools {
                     return sendMessage(resolveChat(args.optString("chat")), args.optString("text"));
                 case "set_notifications":
                     return setNotifications(resolveChat(args.optString("chat")),
-                            args.has("duration") ? parseDuration(args.optString("duration")) : args.optInt("mute_minutes", -1));
+                            durationFor(args));
                 case "list_folders":
                     return listFolders();
                 case "move_to_folder":
@@ -432,6 +435,34 @@ public final class AgentTools {
         }
         JSONObject a = new JSONObject().put("type", "send").put("dialog", did).put("text", text);
         return runOrQueue(a, did, "send", "отправить в «" + chatName(did) + "»: " + text);
+    }
+
+    private static final java.util.regex.Pattern UNIT = java.util.regex.Pattern.compile(
+            "(мин|час|\\dч|дн|ден|сут|нед|min|hour|day|week|навсегда|off|on|вкл|выкл)", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /** Mute duration from the tool args; if the model's value has no unit, take the duration from the user's words. */
+    int durationFor(JSONObject args) {
+        String d = args.optString("duration", "");
+        if (!TextUtils.isEmpty(d) && UNIT.matcher(d).find()) {
+            return parseDuration(d);
+        }
+        if (userRequest != null) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                    "(?:на\\s+)?(\\d+(?:[.,]\\d+)?\\s*(?:минут\\S*|мин\\S*|час\\S*|ч\\b|дн\\S*|день|сут\\S*|недел\\S*))",
+                    java.util.regex.Pattern.CASE_INSENSITIVE).matcher(userRequest);
+            if (m.find()) {
+                return parseDuration(m.group(1));
+            }
+            String lower = userRequest.toLowerCase(Locale.ROOT);
+            if (lower.contains("на час")) return 60;
+            if (lower.contains("на день") || lower.contains("на сутки")) return 1440;
+            if (lower.contains("на неделю")) return 7 * 1440;
+            if (lower.contains("включи")) return 0;
+        }
+        if (!TextUtils.isEmpty(d)) {
+            return Math.min(parseDuration(d), 525_600);
+        }
+        return args.optInt("mute_minutes", -1);
     }
 
     /** "on" → 0, "off" → -1, "2 часа" / "30 минут" / "1 день" / "2 hours" → minutes. */

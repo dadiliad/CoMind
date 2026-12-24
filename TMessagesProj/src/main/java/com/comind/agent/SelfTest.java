@@ -185,6 +185,14 @@ public final class SelfTest {
         });
         ml.await(10, java.util.concurrent.TimeUnit.SECONDS);
         Log.i(TAG, "STEP local mute: " + mr.text + " → muted=" + muted.get());
+        AgentTools dt = new AgentTools(acc, false);
+        dt.userRequest = "Выключи уведомления в чате 777000 на 2 часа";
+        int fixed = dt.durationFor(new JSONObject().put("duration", "777000:2"));
+        Log.i(TAG, "STEP duration from request: " + fixed);
+        if (fixed != 120) {
+            Log.e(TAG, "FAIL duration from request");
+            return;
+        }
         String draftResult = AgentTools.execute(acc, new JSONObject().put("type", "draft").put("dialog", 777000L).put("text", "черновик от CoMind"));
         Thread.sleep(1000);
         org.telegram.tgnet.TLRPC.DraftMessage draft = org.telegram.messenger.MediaDataController.getInstance(acc).getDraft(777000, 0);

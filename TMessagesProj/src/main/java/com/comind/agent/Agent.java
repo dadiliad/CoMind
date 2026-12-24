@@ -67,6 +67,7 @@ public final class Agent {
             return result;
         }
         AgentTools tools = new AgentTools(account, background);
+        tools.userRequest = request;
         List<LlmEngine.Msg> msgs = new ArrayList<>();
         msgs.add(new LlmEngine.Msg("system", systemPrompt(account, background)));
         if (history != null) {
