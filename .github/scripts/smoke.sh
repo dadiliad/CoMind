@@ -45,7 +45,7 @@ if [ -f qwen2.5-0.5b-q4.gguf ]; then
   EXT=/sdcard/Android/data/$PKG/files
   adb shell mkdir -p "$EXT"
   adb push qwen2.5-0.5b-q4.gguf "$EXT/" > /dev/null
-  echo '{"model":"qwen2.5-0.5b-q4","request":"Создай задачу: каждый день в 9:00 присылать мне сводку непрочитанных чатов."}' > selftest.json
+  echo '{"model":"qwen2.5-0.5b-q4","requests":["Создай задачу: каждый день в 9:00 присылать мне сводку непрочитанных чатов.","Какие у меня есть задачи?","Выключи уведомления в чате Работа на 2 часа"]}' > selftest.json
   adb push selftest.json "$EXT/comind_selftest.json" > /dev/null
   adb shell am start -n "$PKG/org.telegram.ui.LaunchActivity" --ez comind_selftest true > /dev/null 2>&1
   for i in $(seq 1 120); do

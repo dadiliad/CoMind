@@ -97,6 +97,12 @@ public final class LlmEngine {
             "number ::= (\"-\"? ([0-9] | [1-9] [0-9]{0,15})) (\".\" [0-9]+)? ([eE] [-+]? [0-9] [1-9]{0,15})? ws\n" +
             "ws     ::= | \" \" | \"\\n\" [ \\t]{0,20}\n";
 
+    /** GBNF that only allows the final answer: {"reply": "..."}. */
+    public static final String REPLY_GRAMMAR =
+            "root   ::= \"{\" ws \"\\\"reply\\\"\" ws \":\" ws string \"}\" ws\n" +
+            "string ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\" ws\n" +
+            "ws     ::= | \" \" | \"\\n\" [ \\t]{0,20}\n";
+
     private static final DispatchQueue queue = new DispatchQueue("comindLlm");
     private static long handle;
     private static String loadedPath;
@@ -178,15 +184,23 @@ public final class LlmEngine {
      * @param json constrain the answer to one JSON object
      */
     public static String chat(List<Msg> messages, boolean json, int maxTokens, float temperature, StreamListener listener) throws Exception {
+        return chat(messages, json ? JSON_GRAMMAR : null, maxTokens, temperature, listener);
+    }
+
+    /**
+     * Blocking chat completion constrained by a GBNF grammar (null = free text); call from a background thread.
+     * Remote servers get JSON mode instead of the grammar.
+     */
+    public static String chat(List<Msg> messages, String grammar, int maxTokens, float temperature, StreamListener listener) throws Exception {
         if (backend() == BACKEND_REMOTE) {
-            return chatRemote(messages, json, maxTokens, temperature);
+            return chatRemote(messages, grammar != null, maxTokens, temperature);
         }
         AtomicReference<String> result = new AtomicReference<>();
         AtomicReference<Exception> error = new AtomicReference<>();
         CountDownLatch latch = new CountDownLatch(1);
         queue.postRunnable(() -> {
             try {
-                result.set(chatLocal(messages, json, maxTokens, temperature, listener));
+                result.set(chatLocal(messages, grammar, maxTokens, temperature, listener));
             } catch (Exception e) {
                 error.set(e);
             } finally {
@@ -200,7 +214,7 @@ public final class LlmEngine {
         return result.get();
     }
 
-    private static String chatLocal(List<Msg> messages, boolean json, int maxTokens, float temperature, StreamListener listener) throws Exception {
+    private static String chatLocal(List<Msg> messages, String grammarText, int maxTokens, float temperature, StreamListener listener) throws Exception {
         if (!LlamaBridge.ensureLoaded()) {
             throw new Exception("Не удалось загрузить libcomindllm: " + LlamaBridge.loadErrorText());
         }
@@ -235,7 +249,7 @@ public final class LlmEngine {
             }
             return true;
         };
-        byte[] grammar = json ? JSON_GRAMMAR.getBytes(StandardCharsets.UTF_8) : null;
+        byte[] grammar = grammarText != null ? grammarText.getBytes(StandardCharsets.UTF_8) : null;
         byte[] out = LlamaBridge.nativeGenerate(handle, roles, contents, grammar, maxTokens, temperature, cb);
         if (out == null) {
             throw new Exception("Ошибка генерации");

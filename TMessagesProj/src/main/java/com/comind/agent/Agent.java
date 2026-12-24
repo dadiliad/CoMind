@@ -43,7 +43,7 @@ public final class Agent {
         String name = me != null ? UserObject.getUserName(me) : "пользователь";
         String now = new SimpleDateFormat("EEEE, d MMMM yyyy, HH:mm", new Locale("ru")).format(new Date());
         return "Ты — CoMind, личный ИИ-ассистент внутри Telegram-клиента пользователя «" + name + "». " +
-                "Сейчас " + now + ". Ты помогаешь с чатами: находишь и пересказываешь переписки, отправляешь сообщения, " +
+                "Ты помогаешь с чатами: находишь и пересказываешь переписки, отправляешь сообщения, " +
                 "управляешь уведомлениями, раскладываешь чаты по папкам и создаёшь задачи по таймеру.\n\n" +
                 AgentTools.describe() + "\n" +
                 "ФОРМАТ: каждый твой ответ — ровно один JSON-объект без пояснений вокруг.\n" +
@@ -54,7 +54,8 @@ public final class Agent {
                 "Отвечай по-русски, кратко и по делу." +
                 (background ? "\nСейчас выполняется задача по расписанию: пользователь не видит процесс, в конце дай итог через reply." : "") +
                 "\n\nПример:\nПользователь: что пишет Аня?\n{\"tool\": \"read_chat\", \"args\": {\"chat\": \"Аня\", \"limit\": 15}}\n" +
-                "(результат инструмента)\n{\"reply\": \"Аня спрашивает, во сколько завтра встреча.\"}";
+                "(результат инструмента)\n{\"reply\": \"Аня спрашивает, во сколько завтра встреча.\"}" +
+                "\n\nСейчас " + now + ".";
     }
 
     /** Runs the assistant for one user request. Blocking; call from a background thread. */
@@ -82,21 +83,35 @@ public final class Agent {
         msgs.add(new LlmEngine.Msg("user", request));
 
         try {
+            java.util.HashSet<String> seenCalls = new java.util.HashSet<>();
+            boolean forceReply = false;
+            String lastToolResult = null;
             for (int step = 0; step < MAX_STEPS; step++) {
                 if (progress != null) {
                     progress.onStatus(step == 0 ? "думаю…" : "продолжаю…");
                 }
-                String out = LlmEngine.chat(msgs, true, 512, 0.2f, null);
+                boolean replyOnly = forceReply || step == MAX_STEPS - 1;
+                String out = LlmEngine.chat(msgs, replyOnly ? LlmEngine.REPLY_GRAMMAR : LlmEngine.JSON_GRAMMAR,
+                        replyOnly ? 300 : 512, 0.2f, null);
                 JSONObject obj = parseJson(out);
                 if (obj == null) {
                     result.text = out;
                     break;
                 }
-                if (obj.has("tool")) {
+                if (obj.has("tool") && !replyOnly) {
                     String tool = obj.optString("tool");
                     JSONObject args = obj.optJSONObject("args");
                     if (args == null) {
                         args = new JSONObject();
+                    }
+                    String signature = tool + " " + args;
+                    msgs.add(new LlmEngine.Msg("assistant", out));
+                    if (!seenCalls.add(signature)) {
+                        // The small model tends to loop on the same call: make it answer now.
+                        forceReply = true;
+                        msgs.add(new LlmEngine.Msg("user", "Этот инструмент уже вызывался с теми же аргументами. " +
+                                "Ответь пользователю по уже полученным результатам: {\"reply\": ...}."));
+                        continue;
                     }
                     if (progress != null) {
                         progress.onStatus("инструмент: " + tool);
@@ -105,20 +120,31 @@ public final class Agent {
                     if (toolResult.length() > 6000) {
                         toolResult = toolResult.substring(0, 6000) + "\n…(обрезано)";
                     }
-                    msgs.add(new LlmEngine.Msg("assistant", out));
-                    msgs.add(new LlmEngine.Msg("user", "Результат инструмента " + tool + ":\n" + toolResult +
-                            "\n\nПродолжи: вызови следующий инструмент или дай ответ через {\"reply\": ...}."));
+                    lastToolResult = toolResult;
+                    if (AgentTools.isAction(tool)) {
+                        // An action was done or queued for confirmation: report it instead of wandering on.
+                        forceReply = true;
+                        msgs.add(new LlmEngine.Msg("user", "Результат инструмента " + tool + ":\n" + toolResult +
+                                "\n\nДействие обработано. Кратко сообщи пользователю результат: {\"reply\": ...}."));
+                    } else {
+                        msgs.add(new LlmEngine.Msg("user", "Результат инструмента " + tool + ":\n" + toolResult +
+                                "\n\nЕсли этого достаточно — ответь через {\"reply\": ...}, иначе вызови другой инструмент."));
+                    }
                     continue;
                 }
                 String reply = obj.optString("reply", null);
                 if (reply == null) {
-                    reply = obj.optString("text", obj.optString("answer", out));
+                    reply = obj.optString("text", obj.optString("answer", null));
+                }
+                if (TextUtils.isEmpty(reply)) {
+                    reply = lastToolResult != null ? lastToolResult : out;
                 }
                 result.text = reply;
                 break;
             }
-            if (result.text == null) {
-                result.text = "Не успел закончить за " + MAX_STEPS + " шагов. Попробуйте сформулировать проще.";
+            if (TextUtils.isEmpty(result.text)) {
+                result.text = lastToolResult != null ? lastToolResult
+                        : "Не успел закончить за " + MAX_STEPS + " шагов. Попробуйте сформулировать проще.";
             }
         } catch (Exception e) {
             FileLog.e(e);

@@ -60,6 +60,21 @@ public final class AgentTools {
                 "- set_chat_ai {\"chat\": название или id, \"mode\": \"off|draft|auto\", \"persona\": текст} — разрешить ИИ отвечать в чате.\n";
     }
 
+    /** Tools that change something (done or queued for confirmation), after which the agent should report back. */
+    static boolean isAction(String name) {
+        switch (name) {
+            case "send_message":
+            case "set_notifications":
+            case "move_to_folder":
+            case "create_task":
+            case "delete_task":
+            case "set_chat_ai":
+                return true;
+            default:
+                return false;
+        }
+    }
+
     /** Runs a tool call and returns a text result for the model. */
     String call(String name, JSONObject args) {
         try {

@@ -94,12 +94,18 @@ public final class SelfTest {
         new JSONObject(json);
         Log.i(TAG, "STEP json (" + (System.currentTimeMillis() - t0) + " ms): " + json);
 
-        String request = cfg.optString("request", "Создай задачу: каждый день в 9:00 присылать сводку непрочитанных чатов.");
-        t0 = System.currentTimeMillis();
-        Agent.Result r = Agent.run(UserConfig.selectedAccount, new ArrayList<>(), request, false,
-                status -> Log.i(TAG, "agent status: " + status));
-        Log.i(TAG, "STEP agent (" + (System.currentTimeMillis() - t0) + " ms): " + r.text
-                + (r.actions != null ? " actions=" + r.actions : ""));
+        org.json.JSONArray requests = cfg.optJSONArray("requests");
+        if (requests == null) {
+            requests = new org.json.JSONArray().put(cfg.optString("request", "Какие у меня задачи?"));
+        }
+        for (int i = 0; i < requests.length(); i++) {
+            String request = requests.getString(i);
+            t0 = System.currentTimeMillis();
+            Agent.Result r = Agent.run(UserConfig.selectedAccount, new ArrayList<>(), request, false,
+                    status -> Log.i(TAG, "agent status: " + status));
+            Log.i(TAG, "STEP agent " + (i + 1) + " (" + (System.currentTimeMillis() - t0) + " ms) «" + request + "» → " + r.text
+                    + (r.actions != null ? " actions=" + r.actions : ""));
+        }
         Log.i(TAG, "tasks: " + AssistantStore.get().tasks(UserConfig.selectedAccount, false).size());
         Log.i(TAG, "PASS");
     }

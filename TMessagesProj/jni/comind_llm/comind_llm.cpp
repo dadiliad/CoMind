@@ -23,6 +23,8 @@ struct Handle {
     const llama_vocab *vocab = nullptr;
     std::string tmpl;
     std::atomic<bool> cancel{false};
+    // Tokens currently held in the KV cache (prompt + generated), to reuse the common prefix next time.
+    std::vector<llama_token> cached;
 };
 
 std::atomic<bool> g_backend_ready{false};
@@ -176,16 +178,33 @@ Java_com_comind_ai_LlamaBridge_nativeGenerate(JNIEnv *env, jclass, jlong ptr, jo
         tokens.erase(tokens.begin(), tokens.end() - (long) keep);
     }
 
-    llama_memory_clear(llama_get_memory(h->ctx), true);
+    // Reuse the KV cache for the prefix shared with the previous call (system prompt, earlier turns).
+    llama_memory_t mem = llama_get_memory(h->ctx);
+    size_t n_common = 0;
+    while (n_common < h->cached.size() && n_common < tokens.size() && h->cached[n_common] == tokens[n_common]) {
+        n_common++;
+    }
+    if (n_common >= tokens.size()) {
+        n_common = tokens.size() - 1; // at least one token must be decoded to get logits
+    }
+    if (n_common == 0 || !llama_memory_seq_rm(mem, 0, (llama_pos) n_common, -1)) {
+        llama_memory_clear(mem, true);
+        n_common = 0;
+    }
+    h->cached.assign(tokens.begin(), tokens.begin() + (long) n_common);
+    LOGI("prompt %zu tokens, %zu reused from cache", tokens.size(), n_common);
 
     // Prompt in batches.
     const int32_t n_batch = 512;
-    for (size_t i = 0; i < tokens.size(); i += n_batch) {
+    for (size_t i = n_common; i < tokens.size(); i += n_batch) {
         int32_t cnt = (int32_t) std::min<size_t>(n_batch, tokens.size() - i);
         if (llama_decode(h->ctx, llama_batch_get_one(tokens.data() + i, cnt)) != 0) {
             LOGE("decode prompt failed");
+            llama_memory_clear(mem, true);
+            h->cached.clear();
             return nullptr;
         }
+        h->cached.insert(h->cached.end(), tokens.begin() + (long) i, tokens.begin() + (long) i + cnt);
         if (h->cancel) return nullptr;
     }
 
@@ -232,8 +251,11 @@ Java_com_comind_ai_LlamaBridge_nativeGenerate(JNIEnv *env, jclass, jlong ptr, jo
         llama_token next = tok;
         if (llama_decode(h->ctx, llama_batch_get_one(&next, 1)) != 0) {
             LOGE("decode failed");
+            llama_memory_clear(mem, true);
+            h->cached.clear();
             break;
         }
+        h->cached.push_back(next);
     }
     llama_sampler_free(smpl);
     return to_bytes(env, out);
