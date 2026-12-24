@@ -351,7 +351,9 @@ public final class AgentTools {
         }
         int[] types = null;
         switch (type) {
-            case "status": types = new int[]{com.comind.journal.Journal.STATUS}; break;
+            case "status":
+            case "online":
+            case "в сети": types = new int[]{com.comind.journal.Journal.STATUS}; break;
             case "call": types = new int[]{com.comind.journal.Journal.CALL}; break;
             case "delete": types = new int[]{com.comind.journal.Journal.DELETE}; break;
             case "edit": types = new int[]{com.comind.journal.Journal.EDIT}; break;
@@ -360,6 +362,13 @@ public final class AgentTools {
         }
         ArrayList<com.comind.journal.JournalDb.Event> list = com.comind.journal.JournalDb.get()
                 .query(account, types, did, query, 0, Math.max(1, Math.min(limit, 50)));
+        if (list.isEmpty() && !TextUtils.isEmpty(query)) {
+            // the model's query words often don't match the stored text literally: fall back to the latest events
+            list = com.comind.journal.JournalDb.get().query(account, types, did, "", 0, Math.max(1, Math.min(limit, 50)));
+            if (list.isEmpty() && types == null && query.toLowerCase(Locale.ROOT).contains("сети")) {
+                list = com.comind.journal.JournalDb.get().query(account, new int[]{com.comind.journal.Journal.STATUS}, 0, "", 0, 20);
+            }
+        }
         if (list.isEmpty()) {
             return "В журнале ничего не найдено.";
         }

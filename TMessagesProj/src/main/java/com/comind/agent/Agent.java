@@ -105,6 +105,7 @@ public final class Agent {
                         args = new JSONObject();
                     }
                     String signature = tool + " " + args;
+                    android.util.Log.i("CoMindAgent", "tool call: " + signature);
                     msgs.add(new LlmEngine.Msg("assistant", out));
                     if (!seenCalls.add(signature)) {
                         // The small model tends to loop on the same call: make it answer now.

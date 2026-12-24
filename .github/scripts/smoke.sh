@@ -52,7 +52,7 @@ if [ -f qwen2.5-0.5b-q4.gguf ]; then
     sleep 10
     if grep -qE "CoMindSelfTest.*(PASS|FAIL)" "$OUT/logcat.txt"; then break; fi
   done
-  grep -E "CoMindSelfTest|comindllm|llama" "$OUT/logcat.txt" > "$OUT/selftest.txt"
+  grep -E "CoMindSelfTest|CoMindAgent|comindllm|llama" "$OUT/logcat.txt" > "$OUT/selftest.txt"
   echo "=== selftest"; cat "$OUT/selftest.txt" | head -60
   adb exec-out screencap -p > "$OUT/after-selftest.png" 2>/dev/null
   adb shell am start -n "$PKG/org.telegram.ui.LaunchActivity" --ez comind_open_feed true > /dev/null 2>&1
